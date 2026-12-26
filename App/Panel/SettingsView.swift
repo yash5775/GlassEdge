@@ -1,0 +1,183 @@
+import SwiftUI
+
+struct SettingsView: View {
+    @ObservedObject var model: AppModel
+    let goBack: () -> Void
+
+    var body: some View {
+        VStack(spacing: 0) {
+            header
+            Form {
+                edges
+                sliding
+                monitors
+                media
+                windows
+                general
+            }
+            .formStyle(.grouped)
+            .scrollContentBackground(.hidden)
+            // Rows fade out below the header instead of being cut off.
+            .mask {
+                VStack(spacing: 0) {
+                    LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom).frame(height: 14)
+                    Color.black
+                }
+            }
+        }
+    }
+
+    private var header: some View {
+        HStack(spacing: 8) {
+            Button(action: goBack) {
+                Label("Back", systemImage: "chevron.left")
+                    .labelStyle(.iconOnly)
+                    .font(.system(size: 13, weight: .medium))
+                    .frame(width: 28, height: 28)
+            }
+            .buttonStyle(SurfaceButtonStyle(shape: Circle()))
+            .keyboardShortcut("[")
+            .help("Back")
+            Text("Settings").font(.headline)
+            Spacer()
+            Text("Version \(Bundle.main.version)").font(.subheadline).foregroundStyle(Color.detail)
+        }
+        .padding([.horizontal, .top], PanelView.margin)
+    }
+
+    // MARK: - Groups
+
+    private var edges: some View {
+        Section("Edges") {
+            toggle(
+                "Swap left and right",
+                model.settings.swapSides ? "Volume left, brightness right" : "Brightness left, volume right",
+                $model.settings.swapSides
+            )
+            toggle(
+                "Swap top and bottom",
+                model.settings.swapTopAndBottom ? "Media top, key light bottom" : "Key light top, media bottom",
+                $model.settings.swapTopAndBottom
+            )
+            Picker(selection: $model.settings.activeArea) {
+                Text("Whole edge").tag(Settings.ActiveArea.whole)
+                Text("Bottom ¾").tag(Settings.ActiveArea.threeQuarters)
+                Text("Bottom half").tag(Settings.ActiveArea.half)
+                Text("Bottom quarter").tag(Settings.ActiveArea.quarter)
+            } label: {
+                Text("Active area")
+                Text("Where a slide on the left or right may start").foregroundStyle(Color.detail)
+            }
+            toggle(
+                "Slide with two fingers",
+                model.settings.slidesWithTwoFingers ? "One finger still works for taps" : "One finger slides an edge",
+                $model.settings.slidesWithTwoFingers
+            )
+            toggle("Only with Fn or ⌥", "Hold one of them to slide", $model.settings.requiresModifier)
+        }
+    }
+
+    private var sliding: some View {
+        Section("While Sliding") {
+            toggle("Hold the pointer", "It stays in place and out of sight", $model.settings.holdsPointer)
+            toggle("Fine control", "Hold ⇧⌥ for quarter steps", $model.settings.fineControl)
+            toggle("Precise sliding", "Always use quarter steps", $model.settings.alwaysFine)
+        }
+    }
+
+    private var monitors: some View {
+        Section("Displays") {
+            toggle(
+                "External monitors",
+                "Slides change the monitor the pointer is on (DDC/CI). macOS shows no indicator for most of them.",
+                $model.settings.monitorBrightness
+            )
+        }
+    }
+
+    private var media: some View {
+        Section("Media") {
+            toggle(
+                "Slide to seek",
+                model.settings.seeks
+                    ? "Slide to move through a song or video. Tap left, middle or right for previous, play and next."
+                    : "Swipe for the next or previous track",
+                $model.settings.seeks
+            )
+            toggle("Reverse direction", "Left goes forward", $model.settings.reversesMedia)
+            toggle(
+                "Double-tap to play or pause", "A stray tap in the middle does nothing",
+                $model.settings.doubleTapToPlay
+            )
+        }
+    }
+
+    private var windows: some View {
+        Section("Windows") {
+            toggle(
+                "Swipe on a window", "With two fingers, while pointing at the top of a window",
+                $model.settings.windowSwipes,
+                legend: [("↑", "Fill the screen"), ("← →", "Half"), ("↖ ↗ ↙ ↘", "Quarter"), ("↓", "Back or minimize")]
+            )
+            toggle(
+                "Swipe on the Dock", "With two fingers, while pointing at an app", $model.settings.dockSwipes,
+                legend: [("↑", "Show its windows"), ("← →", "Next window"), ("↓", "Hide it")]
+            )
+            toggle(
+                "Resize together", "Drag the border between two windows to resize both",
+                $model.settings.linkedResizing
+            )
+            toggle(
+                "Keyboard shortcuts", "With ⌃ and ⌥ held down", $model.settings.windowShortcuts,
+                legend: [
+                    ("↑ ↓ ← →", "Half"), ("U I J K", "Quarter"), ("D F G", "Third"), ("E T", "Two thirds"),
+                    ("C", "Center"), ("↩", "Fill the screen"), ("⌫", "Back"),
+                ]
+            )
+        }
+    }
+
+    private var general: some View {
+        Section("General") {
+            toggle("Magic Mouse", "Slide along its edges too", $model.settings.usesMagicMouse)
+            Picker("Appearance", selection: $model.settings.appearance) {
+                Text("Automatic").tag(Settings.Appearance.automatic)
+                Text("Light").tag(Settings.Appearance.light)
+                Text("Dark").tag(Settings.Appearance.dark)
+            }
+            Toggle("Open at login", isOn: Binding { model.opensAtLogin } set: { model.setOpensAtLogin($0) })
+                .toggleStyle(.switch)
+                .controlSize(.mini)
+        }
+    }
+
+    // MARK: - Rows
+
+    /// - Parameter legend: What each movement or key does, shown while the setting is on.
+    @ViewBuilder private func toggle(
+        _ title: String, _ detail: String, _ isOn: Binding<Bool>, legend: [(String, String)] = []
+    ) -> some View {
+        Toggle(isOn: isOn) {
+            Text(title)
+            Text(detail).foregroundStyle(Color.detail)
+        }
+        .toggleStyle(.switch)
+        .controlSize(.mini)
+
+        if isOn.wrappedValue, !legend.isEmpty {
+            Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 4) {
+                ForEach(legend, id: \.0) { sign, meaning in
+                    GridRow {
+                        Text(sign).frame(minWidth: 52, alignment: .leading)
+                        Text(meaning).foregroundStyle(Color.detail)
+                    }
+                }
+            }
+            .font(.subheadline)
+        }
+    }
+}
+
+extension Bundle {
+    var version: String { infoDictionary?["CFBundleShortVersionString"] as? String ?? "" }
+}

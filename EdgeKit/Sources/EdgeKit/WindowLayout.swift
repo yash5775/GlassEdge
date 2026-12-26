@@ -1,0 +1,84 @@
+import CoreGraphics
+
+/// A place a window can be sent to.
+public enum WindowTarget: String, Sendable, CaseIterable {
+    case fill, center
+    case leftHalf, rightHalf, topHalf, bottomHalf
+    case topLeft, topRight, bottomLeft, bottomRight
+    case leftThird, centerThird, rightThird
+    case leftTwoThirds, rightTwoThirds
+}
+
+/// Frames for window targets. Coordinates have their origin at the top left, as in Accessibility
+/// and Core Graphics.
+public enum WindowLayout {
+    /// - Parameters:
+    ///   - area: The part of the display that windows may use.
+    ///   - margin: Space around and between tiled windows.
+    ///   - current: The window's frame, whose size `center` keeps.
+    public static func frame(
+        for target: WindowTarget, in area: CGRect, margin: CGFloat, current: CGRect
+    ) -> CGRect {
+        func tile(column: Int, of columns: Int, spanning: Int = 1, row: Int = 0, ofRows rows: Int = 1) -> CGRect {
+            let cell = CGSize(
+                width: (area.width - margin * CGFloat(columns + 1)) / CGFloat(columns),
+                height: (area.height - margin * CGFloat(rows + 1)) / CGFloat(rows)
+            )
+            return CGRect(
+                x: area.minX + margin + CGFloat(column) * (cell.width + margin),
+                y: area.minY + margin + CGFloat(row) * (cell.height + margin),
+                width: cell.width * CGFloat(spanning) + margin * CGFloat(spanning - 1),
+                height: cell.height
+            ).integral
+        }
+
+        switch target {
+        case .fill: return tile(column: 0, of: 1)
+        case .leftHalf: return tile(column: 0, of: 2)
+        case .rightHalf: return tile(column: 1, of: 2)
+        case .topHalf: return tile(column: 0, of: 1, row: 0, ofRows: 2)
+        case .bottomHalf: return tile(column: 0, of: 1, row: 1, ofRows: 2)
+        case .topLeft: return tile(column: 0, of: 2, row: 0, ofRows: 2)
+        case .topRight: return tile(column: 1, of: 2, row: 0, ofRows: 2)
+        case .bottomLeft: return tile(column: 0, of: 2, row: 1, ofRows: 2)
+        case .bottomRight: return tile(column: 1, of: 2, row: 1, ofRows: 2)
+        case .leftThird: return tile(column: 0, of: 3)
+        case .centerThird: return tile(column: 1, of: 3)
+        case .rightThird: return tile(column: 2, of: 3)
+        case .leftTwoThirds: return tile(column: 0, of: 3, spanning: 2)
+        case .rightTwoThirds: return tile(column: 1, of: 3, spanning: 2)
+        case .center:
+            let size = CGSize(
+                width: min(current.width, area.width - margin * 2),
+                height: min(current.height, area.height - margin * 2)
+            )
+            return CGRect(
+                x: area.midX - size.width / 2, y: area.midY - size.height / 2,
+                width: size.width, height: size.height
+            ).integral
+        }
+    }
+
+    /// The display to use for `target`. A window that already fills the left or right half moves on
+    /// to the display next to it, and lands on the side it came from.
+    public static func destination(
+        for target: WindowTarget, current: CGRect, area: CGRect, others: [CGRect], margin: CGFloat
+    ) -> (target: WindowTarget, area: CGRect) {
+        guard target == .leftHalf || target == .rightHalf,
+              isClose(current, frame(for: target, in: area, margin: margin, current: current))
+        else { return (target, area) }
+
+        let isLeft = target == .leftHalf
+        let next = others
+            .filter { isLeft ? $0.maxX <= area.minX + 1 : $0.minX >= area.maxX - 1 }
+            .min { abs($0.midX - area.midX) < abs($1.midX - area.midX) }
+        guard let next else { return (target, area) }
+        return (isLeft ? .rightHalf : .leftHalf, next)
+    }
+
+    /// Whether two frames match, allowing for apps that round their window size.
+    public static func isClose(_ a: CGRect, _ b: CGRect, tolerance: CGFloat = 12) -> Bool {
+        abs(a.minX - b.minX) <= tolerance && abs(a.minY - b.minY) <= tolerance
+            && abs(a.maxX - b.maxX) <= tolerance && abs(a.maxY - b.maxY) <= tolerance
+    }
+}
