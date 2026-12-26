@@ -1,7 +1,7 @@
 import AppKit
 
 /// The material behind GlassEdge's own surfaces: Liquid Glass where macOS has it, a blurred background
-/// before that. Both turn solid by themselves with "Reduce transparency".
+/// before that. Both follow the Mac's glass and "Reduce transparency" settings by themselves.
 enum Backdrop {
     static func make(cornerRadius: CGFloat, content: NSView? = nil) -> NSView {
         if #available(macOS 26.0, *) {
