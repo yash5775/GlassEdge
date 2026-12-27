@@ -24,6 +24,7 @@
 <link rel="preload" href="fonts/inter-latin-opsz-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/newsreader-latin-opsz-italic.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
+<noscript><style>.win.note { inset: 8% 50.500% 2% 1%; } .win.photo { inset: 8% 1% 2% 50.500%; }</style></noscript>
 <script src="line.js" defer></script>
 <script src="site.js" defer></script>
 </head>
@@ -102,18 +103,21 @@
 </section>
 
 <section class="film wrap" id="film" aria-labelledby="film-title">
-  <h2 id="film-title">See it all in a <i>minute</i></h2>
-  <video controls preload="none" playsinline poster="assets/film.webp" width="1600" height="900" aria-label="The GlassEdge film: one minute, with music and words on the screen, no voice">
-    <source src="assets/film.mp4" type="video/mp4">
-    <a href="assets/film.mp4">Download the film</a>
-  </video>
+  <div class="screen" id="screen">
+    <video controls preload="none" playsinline poster="assets/film-cover.webp" width="1600" height="900" aria-label="The GlassEdge film, one minute. It has music and words on the screen, but no voice.">
+      <source src="assets/film.mp4" type="video/mp4">
+      <a href="assets/film.mp4">Download the film</a>
+    </video>
+    <h2 id="film-title">The <i><span>f</span>ilm</i></h2>
+    <button type="button" class="play" id="play" aria-label="Play the film, one minute" hidden><span class="pill"><svg viewBox="0 0 24 24"><path d="M7 4.600v14.800c0 .9 1 1.500 1.800 1l11.600-7.400c.7-.5.7-1.500 0-2L8.800 3.600C8 3.100 7 3.700 7 4.600Z"/></svg>Play<span class="time">1:00</span></span></button>
+  </div>
 </section>
 
 <section class="windows wrap" id="windows" aria-labelledby="windows-title">
   <div class="head">
     <div>
       <h2 id="windows-title">Swipe windows <br>into <i>place</i></h2>
-      <p>Point at the top of a window and swipe with two fingers. Do it right here, or use the arrows.</p>
+      <p>Point at the top of a window and swipe with two fingers. <span class="mouse">Do it right here, or use the arrows.</span><span class="touch">Try it here with the arrows.</span></p>
     </div>
     <div class="arrows" role="group" aria-label="Move the front window">
       <button type="button" data-go="ul" aria-label="Top left quarter"><svg style="rotate:-45deg"><use href="#i-arrow"/></svg></button>

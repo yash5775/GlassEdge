@@ -169,7 +169,7 @@
     return more;
   });
   function lay(now = true) {
-    const W = desk.clientWidth, H = desk.clientHeight, u = Math.max(W * .0112, 9.5), g = Math.round(u * .8), top = u * 2.6; area = { W, H, u, g, x: g, y: top + g, w: W - 2 * g, h: H - top - 2 * g };
+    const W = desk.clientWidth, H = desk.clientHeight, u = Math.max(W * .0112, 9.5), g = Math.round(u * .8), top = u * 2.6; desk.style.setProperty('--u', u + 'px'); area = { W, H, u, g, x: g, y: top + g, w: W - 2 * g, h: H - top - 2 * g };
     const free = H > W ? FREE_TALL : FREE; for (const w of Object.values(wins)) { if (!w.moved) w.free = { ...free[w.n] }; put(w, goal(w), now); } wakeDesk();
   }
   function raise(w) { front = w.n; w.el.style.zIndex = ++high; divider.style.zIndex = high + 1; target.style.zIndex = high; w.el.style.zIndex = high + 1; $('front').textContent = { note: 'Notes', photo: 'Photos' }[front]; mark(); }
@@ -223,6 +223,12 @@
 
   // Once, when the desktop is first seen: the photo window goes to its place, so that everybody knows what this is.
   new IntersectionObserver(async ([i], me) => { if (!i.isIntersecting) return; me.disconnect(); if (touched) return; await pause(500); if (touched) return; aim('r'); await pause(620); if (!touched) place(wins.photo, 'r'); aim(null); }, { threshold: .65 }).observe(desk);
+
+  /* ---------------- the film ---------------- */
+  // The cover has a title and one button. The controls of the video come when it plays, and the cover comes back at the end.
+  { const film = document.querySelector('#screen video'), play = $('play'); film.controls = false; play.hidden = false;
+    play.addEventListener('click', () => { play.classList.add('away'); $('screen').classList.add('on'); film.controls = true; film.play().catch(() => {}); film.focus({ preventScroll: true }); setTimeout(() => play.hidden = true, 220); });
+    film.addEventListener('ended', () => { if (document.fullscreenElement) document.exitFullscreen(); film.controls = false; film.load(); play.hidden = false; play.classList.remove('away'); $('screen').classList.remove('on'); }); }
 
   /* ---------------- copy ---------------- */
   $('copy').addEventListener('click', async () => { const s = $('copy').querySelector('span'); try { await navigator.clipboard.writeText($('code').textContent); s.textContent = 'Copied'; } catch { getSelection().selectAllChildren($('code')); s.textContent = 'Press ⌘C'; } setTimeout(() => s.textContent = 'Copy', 1800); });
