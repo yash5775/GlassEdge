@@ -1,4 +1,4 @@
-// The line on an edge of the trackpad, in six Apple looks. The film, the pictures and the web page all draw it with this.
+// The line on an edge of the trackpad, in six Apple looks. The film and the pictures draw it with this; website/lib/edge-line.ts is the glass look for the web page.
 // A plain script, so that strip.html can use it too; tools.js imports it for its effect.
 (() => {
   const BLUE = '#0a7aff', clamp = x => Math.min(1, Math.max(0, x)), mix = (a, b, t) => a + (b - a) * t;

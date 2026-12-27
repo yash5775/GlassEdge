@@ -70,3 +70,4 @@ The app is signed for development only. To give it to other people, sign it with
 
 - `EdgeKit/` finds the gestures and works out window positions. Run its tests with `cd EdgeKit && swift test`.
 - `App/Input/` reads touches, `App/Controls/` presses keys and controls media, `App/Windows/` moves windows, and `App/Panel/` is the interface.
+- `website/` is the Next.js project behind [glassedge.plyxs.in](https://glassedge.plyxs.in). See it on your Mac with `cd website && npm install && npm run dev`.
