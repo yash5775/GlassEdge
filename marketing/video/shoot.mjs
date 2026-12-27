@@ -1,5 +1,6 @@
 // Photographs the film with Chrome.
 //   node shoot.mjs part <file.mp4> <scale> <first> <end>   the film from <first> to <end> seconds, 60 pictures a second
+// PAGE is the page to photograph, if it is not film.html.
 //   node shoot.mjs at <folder> <scale> <seconds>...        only these moments, as pictures
 import { spawn } from 'node:child_process';
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
@@ -37,7 +38,7 @@ async function camera() {
   const { sessionId: s } = await send('Target.attachToTarget', { targetId, flatten: true });
   await send('Page.enable', {}, s); await send('Runtime.enable', {}, s);
   await send('Emulation.setDeviceMetricsOverride', { width: 1920, height: 1080, deviceScaleFactor: scale, mobile: false }, s);
-  await send('Page.navigate', { url: `file://${here}/film.html?film` }, s);
+  await send('Page.navigate', { url: `file://${here}/${process.env.PAGE ?? 'film.html?film'}` }, s);
   for (let i = 0; ; i++) { const r = await send('Runtime.evaluate', { expression: 'typeof ready==="object"&&ready.then(()=>1)', awaitPromise: true, returnByValue: true }, s).catch(() => 0); if (r?.result?.value === 1) break; if (i > 100) throw new Error('The page did not load: ' + errors[0]); await new Promise(r => setTimeout(r, 100)); }
   while (next < jobs.length && !failed) {
     const now = next++, [name, t] = jobs[now];

@@ -1,0 +1,10 @@
+<!DOCTYPE html><meta charset="utf-8"><title>GlassEdge film, in 3D</title>
+<!-- render.sh saves it as a video. To look at it, run  python3 -m http.server  in marketing/ and open /video/3d/film.html there: it plays with fewer samples. Add ?t=12.5 for one moment. -->
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#ebeae6}canvas{position:absolute;left:0;top:0;width:100vw;height:56.25vw;display:block}</style>
+<body><script type="module">
+import { canvas, picture, loaded, fonts } from './engine.js';
+document.body.append(canvas); const q = new URLSearchParams(location.search), n = +(q.get('n') ?? 24);
+window.photograph = async t => picture(t, n);
+window.ready = fonts.then(() => import('./film.js')).then(async film => { await loaded(); return film; }); const { LENGTH } = await window.ready;
+if (q.has('t')) picture(+q.get('t'), n); else if (!q.has('film')) { const from = +(q.get('from') ?? 0), start = performance.now(); (function next() { picture(from + (performance.now() - start) / 1000 % (LENGTH - from), 3); requestAnimationFrame(next); })(); }
+</script></body>

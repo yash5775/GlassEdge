@@ -1,0 +1,11 @@
+<!DOCTYPE html><meta charset="utf-8"><title>GlassEdge, flat</title>
+<!-- The flat film on white. ?film is for shoot.mjs, without it the film plays: space stops, the arrows go one beat. ?t=12.5 starts there. -->
+<style>html,body{margin:0;background:#fff;overflow:hidden}canvas{display:block;width:100vw;height:56.25vw}</style>
+<canvas id="screen"></canvas>
+<script type="module">
+import { start, picture, LENGTH } from './film.js';
+const q = new URLSearchParams(location.search), film = q.has('film'), k = +(q.get('scale') ?? 1), n = +(q.get('n') ?? (film ? 12 : 1));
+window.ready = start(document.getElementById('screen'), k);
+window.photograph = async t => picture(t, n);
+if (!film) { await window.ready; let t = +(q.get('t') ?? 0), last, go = true; addEventListener('keydown', e => { if (e.key === ' ') go = !go; const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (d) t += d * 60 / 130; }); const loop = now => { if (go && last) t = (t + (now - last) / 1000) % LENGTH; last = now; picture(t, n); requestAnimationFrame(loop); }; requestAnimationFrame(loop); }
+</script>

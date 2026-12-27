@@ -1,6 +1,7 @@
 """Puts a recording of voice.txt in time with the film.
 
-    python3 voice.py <recording> <voice.wav>
+    python3 voice.py <recording> <voice.wav>        for GlassEdge.mp4 and voice.txt
+    python3 voice.py <recording> <voice.wav> 3d     for GlassEdge-3D.mp4 and 3d/voice.txt
 
 Finds the lines by their pauses and lengths, so one recording of the whole text is enough.
 """
@@ -10,10 +11,20 @@ import wave
 from pathlib import Path
 import numpy as np
 
-R, LENGTH = 48000, 57
-AT = [.7, 3.3, 6.9, 11.2, 15.0, 23.2, 30.9, 35.2, 37.9, 41.3, 45.0, 49.0, 53.0]
-ROOM = [2.5, 3.0, 2.6, 3.0, 4.6, 5.0, 3.6, 2.3, 3.0, 1.8, 3.0, 3.4, 3.6]
-lines = [line for line in (Path(__file__).parent / 'voice.txt').read_text().splitlines() if line]
+R, HERE = 48000, Path(__file__).parent
+# For each film: its text, its length, when each line begins and how much time it has.
+FILMS = {
+    'film': (HERE / 'voice.txt', 57,
+             [.7, 3.3, 6.9, 11.2, 15.0, 23.2, 30.9, 35.2, 37.9, 41.3, 45.0, 49.0, 53.0],
+             [2.5, 3.0, 2.6, 3.0, 4.6, 5.0, 3.6, 2.3, 3.0, 1.8, 3.0, 3.4, 3.6]),
+    # The song and the voice are silent together from 21.4 to 22.1 seconds, where the film mutes the Mac.
+    '3d': (HERE / '3d/voice.txt', 60,
+           [.3, 4.2, 7.9, 11.5, 15.7, 18.6, 22.25, 24.4, 29.65, 31.6, 35.3, 38.1, 41.0, 44.9, 48.3, 53.5, 55.8],
+           [3.2, 2.9, 2.9, 3.0, 2.6, 2.6, 1.9, 4.8, 1.7, 3.3, 2.4, 2.2, 3.4, 2.9, 3.8, 1.7, 3.6]),
+}
+TEXT, LENGTH, AT, ROOM = FILMS[sys.argv[3] if len(sys.argv) > 3 else 'film']
+lines = [line for line in TEXT.read_text().splitlines() if line]
+assert len(lines) == len(AT) == len(ROOM)
 
 
 def read(path, *more):

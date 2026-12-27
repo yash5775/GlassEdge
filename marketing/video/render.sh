@@ -2,7 +2,7 @@
 # Makes the film:  render.sh <folder for the parts> [scale] [voice.wav]
 # Scale 1 is 1920 x 1080 and scale 2 is 3840 x 2160. The result is GlassEdge.mp4 in that folder.
 # Pictures that exist already are kept: delete the parts after changing film.html.
-cd "${0:A:h}"; out=${1:A}; k=${2:-1}; voice=${3:+${3:A}}; mkdir -p $out
+out=${1:A}; k=${2:-1}; voice=${3:+${3:A}}; mkdir -p $out; cd "${0:A:h}"
 parts=(0 3.4 6.6 10.8 14.6 18.6 23 26.95 30.5 34 37.6 41.2 44.6 48.4 52.6 57); jobs=(); count=$(($#parts - 1))
 for i in {1..$count}; do [[ -s $out/part-$k-$i.mp4 ]] || jobs+=($i); done
 one(){ node shoot.mjs part $out/new-$k-$1.mp4 $k $parts[$1] $parts[$1+1] && mv $out/new-$k-$1.mp4 $out/part-$k-$1.mp4 }

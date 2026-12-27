@@ -51,3 +51,9 @@ or on CDs and DVDs. For those, take another song: the m-files in sound.py are al
  m872  Gimme that Groove!, Michael Ramir C.
  m130  Tech House vibes, Alejandro Magaña (A. M.)
  m738  Hip Hop 02, Lily J
+
+
+The song of the 3D film, from the same place and under the same licence. In 3d/sound.py, "m371" is all
+that has to change for another song, but the film is cut to this one: it has 130 beats a minute.
+
+ m371  Cat Walk, Arulo
