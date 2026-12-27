@@ -1,4 +1,5 @@
 // Time, shapes, words and the trackpad of the flat film. film.js puts them in their places.
+import '../../line.js';
 
 /* ---- time ---- */
 // The song has exactly 130 beats a minute. Everything in the film is counted in its bars and sixteenths.
@@ -55,24 +56,28 @@ export function say(c, t, line, x, y, size, a, b, { color = INK, weight = 620, a
 // Where things are on a trackpad that is w wide: the strip along every edge, and the corners between them.
 export const SIDE = 1.6, strips = w => { const h = w / SIDE, s = w * .058, g = w * .02; return { h, s, g, r: [w - g - s, g * 2 + s, s, h - 4 * g - 2 * s], l: [g, g * 2 + s, s, h - 4 * g - 2 * s], t: [g * 2 + s, g, w - 4 * g - 2 * s, s], b: [g * 2 + s, h - g - s, w - 4 * g - 2 * s, s], tl: [g + s / 2, g + s / 2], tr: [w - g - s / 2, g + s / 2], bl: [g + s / 2, h - g - s / 2], br: [w - g - s / 2, h - g - s / 2] }; };
 // The end of what is filled, in parts of the trackpad's width.
-export const tip = (k, v) => { const q = strips(1), [x, y, w, h] = q[k]; return k === 'r' || k === 'l' ? [x + w / 2, y + h - w / 2 - v * (h - w)] : [x + h / 2 + v * (w - h), y + h / 2]; };
+// LOOK is one of the looks in ../../line.js. The glass knob was chosen; film.html?line=mac shows another one.
+export const LOOK = new URLSearchParams(location.search).get('line') ?? 'glass', line = globalThis.edgeLine;
+export const tip = (k, v) => line.where(LOOK, strips(1)[k], v);
 export function surface(c, x, y, w, h, r, alpha = 1) {
   c.save(); c.globalAlpha *= alpha; lay(c, x, y, w, h, r, '#d9dadd', clamp(w / 900, .4, 1.1));
   shape(c, x, y, w, h, r); c.save(); c.clip(); c.drawImage(pic('trackpad'), x, y, w, h); const g = c.createLinearGradient(x, y, x + w * .35, y + h); g.addColorStop(0, 'rgba(255,255,255,.5)'); g.addColorStop(.55, 'rgba(255,255,255,.12)'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(x, y, w, h);
   // The bright bevel of the glass, inside the thin dark gap around it.
   shape(c, x, y, w, h, r); c.lineWidth = Math.max(3, w * .0072); c.strokeStyle = 'rgba(255,255,255,.75)'; c.stroke(); shape(c, x, y, w, h, r); c.lineWidth = Math.max(2, w * .0034); c.strokeStyle = '#8d9096'; c.stroke(); c.restore(); c.restore();
 }
-/** state: r l t b = { v, a, from, signs } what is filled, dots = { tl: [alpha, sign] }, touch = [[x, y, alpha, size]] in parts of the width. */
+/** state: r l t b = { v, a, mid, ends } how far a slider is (mid: from the middle to both ends; ends: signs for less and more) or { a, keys } for buttons, idle how much the empty edges show, dots = { tl: [alpha, sign] }, touch = [[x, y, alpha, size]] in parts of the width. */
 export function trackpad(c, [x, y, w], state = {}, inside) {
   const q = strips(w), L = x - w / 2, T = y - q.h / 2; surface(c, L, T, w, q.h, w * .03);
   c.save(); c.translate(L, T);
   // The four edges and the four corners, only just visible.
-  c.fillStyle = 'rgba(22,30,44,.05)'; for (const k of 'rltb') { round(c, ...q[k]); c.fill(); } for (const k of ['tl', 'tr', 'bl', 'br']) { c.beginPath(); c.arc(...q[k], q.s / 2, 0, 7); c.fill(); }
-  for (const k of 'rltb') { const b = state[k]; if (!b || !(b.a > 0)) continue; const [bx, by, bw, bh] = q[k], tall = k === 'r' || k === 'l', long = Math.max(bw, bh), s = q.s, to = s + b.v * (long - s); c.save(); c.globalAlpha *= b.a; round(c, bx, by, bw, bh); c.fillStyle = 'rgba(20,30,46,.035)'; c.fill(); c.clip(); if (b.v > -.5) { c.fillStyle = BLUE; tall ? round(c, bx, by + bh - to, bw, to) : round(c, bx, by, to, bh); c.fill(); } for (const [n, at, k2 = .5] of b.signs ?? []) { const dark = at * (long - s) > b.v * (long - s) + s * .1; sign(c, n, tall ? bx + bw / 2 : bx + s / 2 + at * (long - s), tall ? by + bh - s / 2 - at * (long - s) : by + bh / 2, s * k2, dark ? '#5b5e65' : '#ffffff'); } c.restore(); }
+  for (const k of 'rltb') line.idle(c, LOOK, q[k], (state.idle ?? 1) * (1 - clamp(state[k]?.keys ? 0 : state[k]?.a ?? 0)) * (state[k]?.keys ? 1 - .75 * clamp(state[k].a) : 1)); for (const k of ['tl', 'tr', 'bl', 'br']) line.corner(c, LOOK, q[k], q.s, state.idle ?? 1);
+  // A finger that is on a strip that is being moved.
+  const holds = ([x, y]) => [...'rltb'].find(k => { const [a, b, d, e] = q[k]; if (!(state[k]?.a > 0) || state[k].keys) return; const [m, n] = line.where(LOOK, q[k], state[k].v); return Math.hypot(x * w - m, y * w - n) < q.s * .9; }), press = k => Math.max(0, ...(state.touch ?? []).filter(m => holds(m) === k).map(m => m[2]));
+  for (const k of 'rltb') { const b = state[k], named = (n, ...a) => sign(c, 'line/' + n, ...a); if (!b || !(b.a > 0)) continue; if (b.keys) line.buttons(c, LOOK, q[k], b.keys, named, b.a); else line.draw(c, LOOK, q[k], { v: b.v, mid: b.mid, alpha: b.a, press: press(k), inner: k === 'r' ? -1 : 1, ends: b.ends, sign: named, k: K }); }
   for (const k in state.dots ?? {}) { const [a, n, k2 = .5] = state.dots[k]; if (a <= 0) continue; const [dx, dy] = q[k]; c.save(); c.globalAlpha *= clamp(a); c.beginPath(); c.arc(dx, dy, q.s / 2 * mix(.7, 1, clamp(a)), 0, 7); c.fillStyle = BLUE; c.fill(); if (n) sign(c, n, dx, dy, q.s * k2, '#ffffff'); c.restore(); }
   inside?.(c, w, q.h);
-  // A finger, as macOS shows it in a recording: a clear round mark.
-  for (const [tx, ty, a, size = .088] of state.touch ?? []) { if (a <= 0) continue; const r = w * size / 2 * mix(1.35, 1, a); c.save(); c.globalAlpha *= a; shadow(c, 3, 12, 'rgba(10,20,40,.28)'); c.beginPath(); c.arc(tx * w, ty * w, r, 0, 7); c.fillStyle = 'rgba(255,255,255,.66)'; c.fill(); plain(c); c.lineWidth = Math.max(2.6, w * .0042); c.strokeStyle = 'rgba(40,46,58,.68)'; c.stroke(); c.restore(); }
+  // A finger that taps or swipes. On a slider, the knob is the finger.
+  for (const m of state.touch ?? []) { const [tx, ty, a, size = .088] = m; if (a > 0 && !holds(m)) line.touch(c, tx * w, ty * w, w * size / 2 * mix(1.35, 1, a), a, K); }
   c.restore();
 }
 // Rings that spread from a tap.

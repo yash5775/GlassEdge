@@ -14,8 +14,8 @@ h1 i{font-family:News;font-weight:400;letter-spacing:-.045em;font-size:1.08em;li
 .hud div{display:flex;align-items:center;gap:11px;margin-top:11px}.hud b{flex:1;height:7px;border-radius:9px;background:var(--trk);overflow:hidden}.hud b u{display:block;height:100%;background:var(--pink);border-radius:9px}.hud img{height:17px;opacity:.8}
 .tile{position:absolute;display:flex;flex-direction:column;justify-content:space-between;box-shadow:0 22px 46px rgba(10,20,24,.24),0 4px 12px rgba(10,20,24,.14)}
 .finger{position:absolute;border-radius:50%;transform:translate(-50%,-50%)}
-</style><body><script src="more.js"></script><script>
-const q=new URLSearchParams(location.search),style=q.get('s'),v=q.get('v'),W=1440,H=900,R=document.documentElement.style;
+</style><body><script src="line.js"></script><script src="more.js"></script><script>
+const q=new URLSearchParams(location.search),LINE=q.get('line') /* a look from line.js, or the thick blue strip */,style=q.get('s'),v=q.get('v'),W=1440,H=900,R=document.documentElement.style;
 const dark={'edge-teal':1,'tilt-dark':1,'desk-water':1}[style+'-'+v],m=dark?'dark':'light';
 const set=o=>Object.entries(o).forEach(([k,x])=>R.setProperty('--'+k,x));
 set(dark?{glass:'rgba(38,42,48,.72)',edge:'rgba(0,0,0,.5)',rim:'rgba(255,255,255,.17)',sh:.5,pink:'#f5f5f7',trk:'rgba(255,255,255,.22)',ink:'#f4f4f2'}
@@ -71,9 +71,17 @@ function edge(){
 }
 
 /* 2. Tilted: things on paper, leaning over the cuts */
+// The edges of a trackpad in a look of line.js. They are drawn when the page is there, see the end.
+const lines=(w,h,t,g,o)=>`<canvas class="a" data-line='${JSON.stringify({w,h,t,g,k:o.k,lv:o.lv,c:o.c})}' width="${Math.round(w*2)}" height="${Math.round(h*2)}" style="left:0;top:0;width:${w}px;height:${h}px"></canvas>`;
+const ENDS={r:['speaker.fill','speaker.wave.3.fill','speaker.wave.2.fill'],l:['sun.min.fill','sun.max.fill'],t:['light.min','light.max']};
+async function drawLines(){const load=n=>new Promise((y,no)=>{const i=new Image;i.onload=()=>y([n,i]);i.onerror=()=>no(new Error(n));i.src=`sym/line/${n}.png`}),im=Object.fromEntries(await Promise.all([...new Set(Object.values(ENDS).flat())].map(load)));
+ for(const e of document.querySelectorAll('[data-line]')){const {w,h,t,g,k,lv,c:on}=JSON.parse(e.dataset.line),c=e.getContext('2d');c.scale(2,2);const box={r:[w-g-t,g*2+t,t,h-4*g-2*t],l:[g,g*2+t,t,h-4*g-2*t],t:[g*2+t,g,w-4*g-2*t,t],b:[g*2+t,h-g-t,w-4*g-2*t,t]},cor={tl:[g+t/2,g+t/2],tr:[w-g-t/2,g+t/2],bl:[g+t/2,h-g-t/2],br:[w-g-t/2,h-g-t/2]};
+  const sign=(n,x,y,size,color)=>{const p=im[n],s=document.createElement('canvas'),q=s.getContext('2d'),f=size/Math.sqrt(p.naturalWidth*p.naturalHeight);s.width=p.naturalWidth;s.height=p.naturalHeight;q.drawImage(p,0,0);q.globalCompositeOperation='source-in';q.fillStyle=color;q.fillRect(0,0,s.width,s.height);c.imageSmoothingQuality='high';c.drawImage(s,x-s.width*f/2,y-s.height*f/2,s.width*f,s.height*f)};
+  for(const n in cor)n===on?(c.fillStyle='#0a7aff',c.beginPath(),c.arc(...cor[n],t/2,0,7),c.fill()):edgeLine.corner(c,LINE,cor[n],t);
+  for(const n in box)n===k?edgeLine.draw(c,LINE,box[n],{v:lv,inner:n==='r'?-1:1,ends:ENDS[n],sign,k:2}):edgeLine.idle(c,LINE,box[n])}}
 function pad(x,y,w,r,o){const h=w/1.4,t=w*.062,g=w*.022,on='linear-gradient(#0a7aff,#0a7aff)',tr=dark?'rgba(255,255,255,.07)':'rgba(20,30,40,.05)';
  const bars={r:[w-g-t,g*2+t,t,h-4*g-2*t],l:[g,g*2+t,t,h-4*g-2*t],t:[g*2+t,g,w-4*g-2*t,t],b:[g*2+t,h-g-t,w-4*g-2*t,t]};
- return `<div class="a sq" style="--r:${w*.036}px;left:${x-w/2}px;top:${y-h/2}px;width:${w}px;height:${h}px;transform:rotate(${r}deg);background:${dark?'linear-gradient(160deg,#36383b,#232427)':'linear-gradient(160deg,#fff,#f0f1f2)'};box-shadow:0 0 0 ${w*.004}px ${dark?'#54575b':'#c6c8ca'},0 0 0 1px rgba(0,0,0,.2),0 50px 90px rgba(20,24,30,${dark?.6:.26}),0 12px 26px rgba(20,24,30,.14)">${Object.entries(bars).map(([k,b])=>{const act=o.k===k,lv=o.lv,ver=k==='l'||k==='r';return `<div class="a" style="left:${b[0]}px;top:${b[1]}px;width:${b[2]}px;height:${b[3]}px;border-radius:99px;overflow:hidden;background:${tr}">${act?`<div class="a" style="inset:0;background:${on};clip-path:${ver?`inset(${(1-lv)*100}% 0 0 0)`:k==='b'?'none':`inset(0 ${(1-lv)*100}% 0 0)`}"></div>`:''}</div>`}).join('')}${[[g,g,'tl'],[w-g-t,g,'tr'],[g,h-g-t,'bl'],[w-g-t,h-g-t,'br']].map(c=>`<div class="a" style="left:${c[0]}px;top:${c[1]}px;width:${t}px;height:${t}px;border-radius:50%;background:${o.c===c[2]?'#0a7aff':tr}"></div>`).join('')}${o.f?finger(o.f[0]*w,o.f[1]*h,w*(o.fd||.085)):''}${o.c?[.13,.19].map((d,i)=>`<div class="finger" style="left:${w-g-t/2}px;top:${g+t/2}px;width:${w*d}px;height:${w*d}px;box-shadow:inset 0 0 0 3px rgba(10,122,255,${.55-i*.3})"></div>`).join(''):''}</div>`}
+ return `<div class="a sq" style="--r:${w*.036}px;left:${x-w/2}px;top:${y-h/2}px;width:${w}px;height:${h}px;transform:rotate(${r}deg);background:${dark?'linear-gradient(160deg,#36383b,#232427)':'linear-gradient(160deg,#fff,#f0f1f2)'};box-shadow:0 0 0 ${w*.004}px ${dark?'#54575b':'#c6c8ca'},0 0 0 1px rgba(0,0,0,.2),0 50px 90px rgba(20,24,30,${dark?.6:.26}),0 12px 26px rgba(20,24,30,.14)">${LINE?lines(w,h,t,g,o):Object.entries(bars).map(([k,b])=>{const act=o.k===k,lv=o.lv,ver=k==='l'||k==='r';return `<div class="a" style="left:${b[0]}px;top:${b[1]}px;width:${b[2]}px;height:${b[3]}px;border-radius:99px;overflow:hidden;background:${tr}">${act?`<div class="a" style="inset:0;background:${on};clip-path:${ver?`inset(${(1-lv)*100}% 0 0 0)`:k==='b'?'none':`inset(0 ${(1-lv)*100}% 0 0)`}"></div>`:''}</div>`}).join('')}${(LINE?[]:[[g,g,'tl'],[w-g-t,g,'tr'],[g,h-g-t,'bl'],[w-g-t,h-g-t,'br']]).map(c=>`<div class="a" style="left:${c[0]}px;top:${c[1]}px;width:${t}px;height:${t}px;border-radius:50%;background:${o.c===c[2]?'#0a7aff':tr}"></div>`).join('')}${o.f&&!LINE?finger(o.f[0]*w,o.f[1]*h,w*(o.fd||.085)):''}${o.c?[.13,.19].map((d,i)=>`<div class="finger" style="left:${w-g-t/2}px;top:${g+t/2}px;width:${w*d}px;height:${w*d}px;box-shadow:inset 0 0 0 3px rgba(10,122,255,${.55-i*.3})"></div>`).join(''):''}</div>`}
 // A real MacBook Pro, photographed from above (photos/macbook). Its blank keys get their labels here.
 function deck(x,y,w,r){const k=w/1000,px=287,py=409,pw=434,ph=271,
  word=(t,x,w,y,a='left')=>`<div class="a" style="left:${x}px;width:${w}px;top:${y}px;text-align:${a};font-size:11.8px;line-height:14px;font-weight:450;letter-spacing:-.01em;color:#eceded;white-space:nowrap">${t}</div>`,
@@ -116,6 +124,7 @@ function desk(){const P=v==='desert'?['farland/hero-wide.jpg','','shoal/lencois.
  +(w7?win('photo',560,64,404,800,1)+target(980,64,436,800)+win('note',900,170,440,420,.86)+cursor(1160,184,24)+swipe(262,330,380,0):panel(st[i],PX,52,PW))
  +(i===1?hud('MacBook Pro Speakers',SPK,.64,1104,54,312):i===2?hud('Display',SUN,.68,1104,54,312):i===3?hud('Keyboard',KEY,.5,1104,54,312):i===4?song(1104,54,312):'')+'</div>'}).join('')}
 document.body.insertAdjacentHTML('beforeend',{edge,tilt,desk,see,cards,objects}[style]());
+if(LINE)drawLines();
 // ?shot=3 shows only the third picture
 if(q.get('shot'))document.body.style.marginLeft=-(q.get('shot')-1)*W+'px';
 </script></body>

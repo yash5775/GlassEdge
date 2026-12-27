@@ -3,9 +3,10 @@ import { on, SIX, BAR, stabs, clamp, mix, mixes, hand, spring, toss, glide, fade
 
 export const LENGTH = 60, W = 1920, H = 1080;
 const beats = (a, b) => Array.from({ length: b - a }, (_, i) => stabs(a + i)).flat();
-for (const n of ['notes', 'photos', 'music', 'calendar', 'safari', 'icon', 'trackpad']) load(n, `art/${n}.webp`);
+for (const n of ['notes', 'photos', 'music', 'calendar', 'safari', 'icon', 'trackpad', 'keys', 'letters']) load(n, `art/${n}.webp`);
 for (const n of ['speaker.slash.fill', 'mic.slash.fill', 'playpause.fill', 'forward.fill', 'rectangle.3.group', 'macwindow.on.rectangle', 'menubar.dock.rectangle', 'magnifyingglass', 'camera.viewfinder', 'lock.fill', 'moon.fill']) load(n, `art/sym/${n}.png`);
 for (const n of ['speaker.wave.2.fill', 'sun.max.fill', 'light.max', 'pause.fill', 'play.fill', 'backward.fill', 'wifi', 'switch.2']) load(n, `../../sym/${n}-w.png`);
+for (const n of ['speaker.fill', 'speaker.wave.2.fill', 'speaker.wave.3.fill', 'sun.min.fill', 'sun.max.fill', 'light.min', 'light.max', 'backward.fill', 'playpause.fill', 'forward.fill']) load('line/' + n, `../../sym/line/${n}.png`);
 const COVERS = ['shoal/andros', 'farland/iceland', 'farland/reef', 'shoal/lencois', 'farland/shark-bay', 'farland/exuma'], APPS = ['finder', 'safari', 'messages', 'mail', 'maps', 'photos', 'calendar', 'notes', 'music', 'settings'];
 for (const n of [...COVERS, 'shoal/hero-wide', 'farland/hero-wide', 'shoal/hero-tall', 'farland/hero-tall']) load(n, `../../photos/${n}.jpg`);
 for (const n of APPS) load('dock/' + n, `../dock/${n}.webp`);
@@ -14,7 +15,7 @@ for (const n of ['main', 'editor', 'settings']) load('panel/' + n, `../live/pane
 /* ---- where the trackpad is: middle x, middle y, width. It never turns and never tilts ---- */
 const PLACES = [
   [on(1, 0) - .14, [960, 540, 1180], .7], [on(2, 0) - .16, [1150, 660, 980], .7], [on(3, 0) - .14, [624, 664, 1040], .7], [on(4, 0) - .16, [1348, 640, 936], .75],
-  [on(6, 0) - .16, [960, 1015, 1040], .7], [on(8, 0) - .16, [1330, 786, 800], .7], [on(10, 0) - .16, [960, 540, 1300], .65], [on(11, 0) - .12, [292, 886, 376], .5],
+  [on(6, 0) - .22, [960, 1096, 1040], .5], [on(8, 0) - .16, [1330, 786, 800], .7], [on(10, 0) - .16, [960, 540, 1300], .65], [on(11, 0) - .12, [292, 886, 376], .5],
   [on(13, 0) - .16, [1602, 706, 428], .7], [on(16, 0) - .16, [1602, 1420, 428], .5], [on(16, 9), [330, 1420, 452], .3], [on(17, 0) - .16, [330, 836, 452], .6], [on(19, 0) - .16, [384, 806, 560], .6],
   [on(20, 8) - .16, [960, 1060, 1560], .7], [on(22, 0) - .16, [960, 1800, 1560], .7], [on(26, 0) - .34, [960, 446, 1000], .52], [on(28, 12) - .14, [960, 540, 1240], .6]];
 const place = t => way(t, [960, 1480, 1180], PLACES);
@@ -25,7 +26,8 @@ const at = (p, k, v) => { const [x, y] = tip(k, v), [px, py, w] = p; return [px 
 scene(0, on(2, 0), (c, t, p, pad) => {
   say(c, t, 'Your Mac has', 960, 420, 230, .02, on(0, 6) - .03, { align: 'center', step: SIX });
   say(c, t, 'four hidden', 960, 420, 230, on(0, 6), on(1, 0) - .12, { align: 'center', step: SIX * 2 });
-  'rtlb'.split('').forEach((k, i) => { const h = on(1, 6 + 2 * i); pad[k] = { v: spring(t, h, .32), a: clamp((t - h) / .04) * (1 - clamp((t - on(2, 0) + .14) / .14)) }; });
+  // The trackpad comes in plain. Then all four edges open together, from the middle to both ends, in one soft movement.
+  const v = mix(.3, 1, hand(t, on(1, 3), on(1, 12))), a = hand(t, on(1, 3), on(1, 7)) * (1 - hand(t, on(1, 14) - .04, on(2, 0) - .02)); pad.idle = hand(t, on(1, 4), on(1, 12)); for (const k of 'rtlb') pad[k] = { v, a, mid: true };
   pad.over = () => say(c, t, 'controls.', 960, 454, 170, on(1, 0) + .04, on(2, 0) - .12, { align: 'center' });
 });
 
@@ -41,7 +43,7 @@ scene(0, on(2, 0), (c, t, p, pad) => {
       v = clamp((v + .05 * (.5 + .5 * Math.sin(i * 2.4 + j * 1.7 + t * 5))) * mix(.42, 1.12, L)); const behind = clamp((330 - y) / 90) * clamp((words - x) / 140); v *= 1 - .72 * behind; const out = Math.max(Math.abs(x - px) - w / 2, Math.abs(y - py) - h / 2); if (out < -10) continue;
       c.beginPath(); c.arc(x, y, (3.2 + 16.5 * v) * seen, 0, 7); c.fillStyle = SHADES[Math.round(v ** .8 * 32)]; c.fill();
     }
-    pad.r = { v: L, a: clamp((t - on(2, 0) + .12) / .12) * (1 - clamp((t - on(4, 0) + .12) / .12)), signs: [['speaker.wave.2.fill', 0, .56]] }; pad.touch = [[...tip('r', L), fade(t, on(2, 0) - .06, on(4, 0) - .16, .1)]];
+    pad.r = { v: L, a: clamp((t - on(2, 0) + .12) / .12) * (1 - clamp((t - on(4, 0) + .12) / .12)), ends: ['speaker.fill', 'speaker.wave.3.fill', 'speaker.wave.2.fill'] }; pad.touch = [[...tip('r', L), fade(t, on(2, 0) - .06, on(4, 0) - .16, .1)]];
     pad.over = () => { say(c, t, 'Volume', 104, 48, 270, on(2, 0), on(3, 0) - .06, { weight: 640 }); say(c, t, 'on the *right* edge', 104, 56, 190, on(3, 0), on(4, 0) - .2); };
   });
 }
@@ -50,25 +52,28 @@ scene(0, on(2, 0), (c, t, p, pad) => {
 scene(on(4, 0) - .1, on(6, 0), (c, t, p, pad) => {
   const L = 1 - .93 * hand(t, on(4, 5), on(5, 3)), i = glide(t, on(4, 0) - .1, .6), o = hand(t, on(6, 0) - .26, on(6, 0) - .02);
   photo(c, 'shoal/hero-wide', mix(-760, 104, i) - o * 900, 348, 690, 584, 34, { at: [.5, .5], dark: (1 - L) * .9 });
-  pad.l = { v: L, a: fade(t, on(4, 0) - .02, on(6, 0) - .2, .1), signs: [['sun.max.fill', 0, .62]] }; pad.touch = [[...tip('l', L), fade(t, on(4, 1), on(5, 9), .1)]];
+  pad.l = { v: L, a: fade(t, on(4, 0) - .02, on(6, 0) - .2, .1), ends: ['sun.min.fill', 'sun.max.fill'] }; pad.touch = [[...tip('l', L), fade(t, on(4, 1), on(5, 9), .1)]];
   say(c, t, 'Brightness', 104, 56, 210, on(4, 0), on(5, 0) - .06, { weight: 640 }); say(c, t, 'on the *left*', 104, 56, 210, on(5, 0), on(6, 0) - .18);
 });
 
-/* ---- 6 to 8: the top edge. Light runs under the keys ---- */
+/* ---- 6 to 8: the top edge. Light runs under the letters of a real MacBook keyboard ---- */
 {
-  const U = 113.6, G = 9, ROWS = [[['tab', 1.5], ...'QWERTYUIOP[]', ['\\', 1.5]], [['caps lock', 1.75], ...'ASDFGHJKL;\'', ['return', 2.25]], [['shift', 2.25], ...'ZXCVBNM,./', ['shift', 2.75]]], X0 = 104, Y0 = 250, WW = 15 * U + G, HH = 3 * U + G, PAD = 30;
-  const keys = ROWS.flatMap((r, j) => { let x = 0; return r.map((k, i) => { const [s, u] = Array.isArray(k) ? k : [k, 1], q = { s, x: x * U + G, y: j * U + G, w: u * U - G, h: U - G, end: i === r.length - 1 && s !== '\\' }; x += u; return q; }); });
-  const board = (lit, k) => once('board' + lit, () => paper((WW + 2 * PAD) * k, (HH + 2 * PAD) * k, c => { c.scale(k, k); c.translate(PAD, PAD); if (!lit) { shape(c, 0, 0, WW, HH, 26); c.fillStyle = '#0b0c0e'; c.fill(); }
-    if (lit) { c.save(); shape(c, 0, 0, WW, HH, 26); c.clip(); c.fillStyle = '#0b0c0e'; c.fillRect(0, 0, WW, HH); for (const q of keys) { c.shadowColor = 'rgba(226,238,255,.95)'; c.shadowBlur = 15 * k; round2(c, q); c.fillStyle = '#c9d6ea'; c.fill(); } c.restore(); }
-    for (const q of keys) { round2(c, q); const g = c.createLinearGradient(0, q.y, 0, q.y + q.h); g.addColorStop(0, '#25262a'); g.addColorStop(1, '#191a1d'); c.fillStyle = g; c.fill(); c.save(); if (lit) { c.shadowColor = 'rgba(214,230,255,.9)'; c.shadowBlur = 16 * k; } const o = { weight: 500, color: lit ? '#ffffff' : '#595c63' }, long = q.s.length > 1; for (let n = 0; n < (lit ? 2 : 1); n++) long ? text(c, q.s, q.end ? q.x + q.w - 14 : q.x + 14, q.y + q.h - 16, 21, { ...o, align: q.end ? 'right' : 'left' }) : text(c, q.s, q.x + q.w / 2, q.y + q.h / 2 + 14, 38, { ...o, align: 'center' }); c.restore(); } }));
-  const round2 = (c, q) => shape(c, q.x, q.y, q.w, q.h, 14);
+  // keys and letters are cut from the photo in ../../photos/macbook, 2522 x 848. The photo has no words on the keys at the bottom.
+  const S = 1500 / 2550, WW = 1500, HH = 876 * S, X0 = 210, Y0 = 222, PAD = 30;
+  const letters = () => once('letters', () => paper(2522, 848, c => { c.drawImage(pic('letters'), 0, 0); const o = { weight: 460, color: '#ffffff' }, word = (s, x, y, align) => text(c, s, x, y, 31, { ...o, align });
+    word('shift', 45, 636); word('shift', 2476, 636, 'right'); word('fn', 45, 805); word('control', 271, 805, 'center'); word('option', 446, 805, 'center'); word('command', 641, 805, 'center'); word('command', 1720, 805, 'center'); word('option', 1913, 805, 'center');
+    c.strokeStyle = '#fff'; c.lineWidth = 1.5; c.lineCap = c.lineJoin = 'round'; const up = 'M4 9l4-4 4 4', alt = 'M2 4h3.5l5 9H14M9.5 4H14', cmd = 'M6 6V4.2A1.8 1.8 0 1 0 4.2 6H11.8A1.8 1.8 0 1 0 10 4.2V11.8A1.8 1.8 0 1 0 11.8 10H4.2A1.8 1.8 0 1 0 6 11.8Z'; for (const [d, x] of [[up, 295], [alt, 470], [cmd, 684], [cmd, 1640], [alt, 1852]]) { c.save(); c.translate(x, 702); c.scale(2.15, 2.15); c.stroke(new Path2D(d)); c.restore(); } }));
+  const board = (lit, k) => once('board' + lit, () => paper((WW + 2 * PAD) * k, (HH + 2 * PAD) * k, c => { c.imageSmoothingQuality = 'high'; c.scale(k, k); c.translate(PAD, PAD); shape(c, 0, 0, WW, HH, 24); c.save(); c.clip(); const g = c.createLinearGradient(0, 0, WW * .3, HH); g.addColorStop(0, '#eceef0'); g.addColorStop(1, '#d9dbdf'); c.fillStyle = g; c.fillRect(0, 0, WW, HH); c.restore();
+    c.lineWidth = 2; c.strokeStyle = 'rgba(255,255,255,.8)'; shape(c, 1.5, 1.5, WW - 3, HH - 3, 23); c.stroke(); c.lineWidth = 1; c.strokeStyle = 'rgba(70,74,84,.42)'; shape(c, .5, .5, WW - 1, HH - 1, 24); c.stroke();
+    const all = (im, m = 14 * S) => c.drawImage(im, m, m, 2522 * S, 848 * S); if (lit) { c.shadowColor = 'rgba(255,255,255,1)'; c.shadowBlur = 11 * k; for (let i = 0; i < 3; i++) all(pic('keys')); } else { c.shadowColor = 'rgba(30,34,44,.5)'; c.shadowBlur = 3 * k; c.shadowOffsetY = 1.2 * k; } all(pic('keys')); c.shadowOffsetY = 0;
+    if (!lit) { c.shadowColor = 'transparent'; c.globalAlpha = .3; all(letters()); return; } for (const [blur, a] of [[26, .55], [12, .9], [4, .9]]) { c.shadowColor = `rgba(222,234,255,${a})`; c.shadowBlur = blur * k; all(letters()); } c.shadowColor = 'transparent'; all(letters()); }));
   scene(on(6, 0) - .1, on(8, 0), (c, t, p, pad) => {
-    const v = hand(t, on(6, 2), on(7, 0)), i = glide(t, on(6, 0) - .1, .6), o = hand(t, on(8, 0) - .24, on(8, 0)), y = Y0 - 640 * (1 - i) - 700 * o, k = Math.min(2, c.canvas.width / W), more = clamp(.76 + .24 * hand(t, on(7, 11), on(8, 0)) + .3 * punch(t, stabs(7), .16)), dark = board(0, k), light = board(1, k);
-    lay(c, X0, y, WW, HH, 26, '#0b0c0e', .9); c.drawImage(dark, X0 - PAD, y - PAD, WW + 2 * PAD, HH + 2 * PAD);
+    const v = hand(t, on(6, 2), on(7, 0)), i = glide(t, on(6, 0) - .14, .46), o = hand(t, on(8, 0) - .24, on(8, 0)), x = X0, y = Y0 - 800 * (1 - i + o), k = Math.min(2, c.canvas.width / W), more = clamp(.76 + .24 * hand(t, on(7, 11), on(8, 0)) + .3 * punch(t, stabs(7), .16)), dark = board(0, k), light = board(1, k);
+    lay(c, x, y, WW, HH, 24, '#e2e4e7', .9); c.drawImage(dark, x - PAD, y - PAD, WW + 2 * PAD, HH + 2 * PAD);
     // The light has a soft front: the lit board shows through a mask that moves with the finger.
-    const m = once('mask', () => paper(light.width, light.height, () => {})), g = m.getContext('2d'), q = g.createLinearGradient(0, 0, m.width, 0), f = v * 1.14 - .07; g.globalCompositeOperation = 'copy'; g.drawImage(light, 0, 0); g.globalCompositeOperation = 'destination-in'; q.addColorStop(clamp(f - .06), `rgba(0,0,0,${f > -.06 ? more : 0})`); q.addColorStop(clamp(f + .06), `rgba(0,0,0,${f > .94 ? more * clamp((f - .94) / .12) : 0})`); g.fillStyle = q; g.fillRect(0, 0, m.width, m.height); c.drawImage(m, X0 - PAD, y - PAD, WW + 2 * PAD, HH + 2 * PAD);
-    pad.t = { v, a: fade(t, on(6, 0) + .04, on(8, 0) - .2, .12), signs: [['light.max', 0, .52]] }; pad.touch = [[...tip('t', v), fade(t, on(6, 1), on(7, 1), .1)]];
-    say(c, t, 'Keyboard light', 104, 36, 160, on(6, 0) + .05, on(7, 0) - .06, { step: SIX * 3 }); say(c, t, 'up *top*', 104, 36, 160, on(7, 0), on(7, 13), { step: .07 });
+    const m = once('mask', () => paper(light.width, light.height, () => {})), g = m.getContext('2d'), q = g.createLinearGradient(0, 0, m.width, 0), f = v * 1.14 - .07; g.globalCompositeOperation = 'copy'; g.drawImage(light, 0, 0); g.globalCompositeOperation = 'destination-in'; q.addColorStop(clamp(f - .06), `rgba(0,0,0,${f > -.06 ? more : 0})`); q.addColorStop(clamp(f + .06), `rgba(0,0,0,${f > .94 ? more * clamp((f - .94) / .12) : 0})`); g.fillStyle = q; g.fillRect(0, 0, m.width, m.height); c.drawImage(m, x - PAD, y - PAD, WW + 2 * PAD, HH + 2 * PAD);
+    pad.t = { v, a: fade(t, on(6, 0) + .04, on(8, 0) - .2, .12), ends: ['light.min', 'light.max'] }; pad.touch = [[...tip('t', v), fade(t, on(6, 1), on(7, 1), .1)]];
+    say(c, t, 'Keyboard light', 960, 34, 156, on(6, 2.6), on(7, 0) - .06, { step: SIX * 3, align: 'center' }); say(c, t, 'up *top*', 960, 34, 156, on(7, 0), on(7, 13), { step: .07, align: 'center' });
   });
 }
 
@@ -79,7 +84,7 @@ scene(on(4, 0) - .1, on(6, 0), (c, t, p, pad) => {
     const P = next.reduce((n, h) => n + toss(t, h, .4, .8), 0), still = clamp((t - stop) / .05) * (1 - clamp((t - go) / .05)), spot = mix(.31, .84, hand(t, ...slide)), i = glide(t, on(8, 0) - .1, .6), o = hand(t, on(10, 0) - .24, on(10, 0) - .02), beat = t < stop || t > go ? punch(t, [on(8, 0), go, ...beats(9, 10)], .13) : 0;
     [...COVERS.keys()].sort((a, b) => Math.abs(b - P) - Math.abs(a - P)).forEach(n => { const d = n - P, a = Math.abs(d); if (a > 1.7) return; const s = S * (mix(1, .7, clamp(a)) + (a < .5 ? beat * .022 - still * .045 : 0)), x = CX + Math.sign(d) * (Math.min(a, 1) * 398 + Math.max(0, a - 1) * 330), y = CY - (1 - i) * 620 - o * 640; c.globalAlpha = clamp((1.6 - a) / .5) * (d < 0 ? clamp(1.25 - a * .75) : 1); photo(c, COVERS[n], x - s / 2, y - s / 2, s, s, s * .07, { lift: mix(1, .6, clamp(a)) }); c.globalAlpha = 1; });
     for (const [n, h] of [['pause.fill', stop], ['play.fill', go]]) { const e = clamp((t - h) / .05) * (1 - clamp((t - h - .26) / .16)); if (e > 0) { c.save(); shadow(c, 4, 30, 'rgba(0,20,30,.45)'); sign(c, n, CX, CY, 150 * (mix(.7, 1, spring(t, h, .2)) + .4 * clamp((t - h - .26) / .2)), '#ffffff', e); c.restore(); } }
-    const full = clamp((t - on(9, 0) + .05) / .1), down = (h, d = .13) => fade(t, h - .07, h + d, .05); pad.b = { v: mix(spot, 1, full), a: fade(t, on(8, 0), on(10, 0) - .2, .12), signs: full > .5 ? [['backward.fill', 0.02, .42], ['playpause.fill', .5, .42], ['forward.fill', .98, .42]] : [] };
+    const full = clamp((t - on(9, 0) + .05) / .1), down = (h, d = .13) => fade(t, h - .07, h + d, .05); pad.b = { v: mix(spot, 1, full), a: fade(t, on(8, 0), on(10, 0) - .2, .12), keys: full > .5 && [['backward.fill', .02, 0], ['playpause.fill', .5, 0], ['forward.fill', .98, Math.max(...next.map(h => fade(t, h - .02, h + .22, .06)))]] };
     const T = t < on(8, 7.4) ? [.5, Math.max(down(stop), down(go))] : t < on(8, 15.6) ? [spot, fade(t, slide[0] - .05, slide[1] + .02, .05)] : [.98, Math.max(...next.map(h => down(h)))]; pad.touch = [[...tip('b', T[0]), T[1]]];
     pad.over = () => { const [x, y] = at(p, 'b', T[0]); rings(c, x, y, t, [stop, go, ...next], 120); };
     say(c, t, 'Music', 104, 56, 230, on(8, 0), on(9, 0) - .06, { weight: 640 }); const s = Math.round(214 * mix(.31, .84, hand(Math.floor(t * 60 + .01) / 60, ...slide))) /* one time per picture, or its digits run into each other */, e = fade(t, on(8, 7), on(9, 0) - .08, .08); if (e > 0) text(c, `${s / 60 | 0}:${String(s % 60).padStart(2, '0')}`, 114, 480, 130, { weight: 480, alpha: e, color: '#8a8d94' });
@@ -181,7 +186,7 @@ const CORNERS = { tl: 'rectangle.3.group', tr: 'speaker.slash.fill', br: 'lock.f
     const metal = (a, b) => { const g = c.createLinearGradient(a, 0, b, 0); g.addColorStop(0, '#b9bcc2'); g.addColorStop(.18, '#dcdee1'); g.addColorStop(.8, '#d3d5d9'); g.addColorStop(1, '#aeb1b8'); return g; }, cx = x + w / 2;
     lay(c, cx - 190, 916, 380, 14, 6, '#c6c8cd', .5); c.fillStyle = metal(cx - 190, cx + 190); shape(c, cx - 190, 916, 380, 14, 6); c.fill(); c.fillStyle = metal(cx - 108, cx + 108); c.fillRect(cx - 108, y + h - 10, 216, 916 - y - h + 11); const s = c.createLinearGradient(0, y + h, 0, y + h + 70); s.addColorStop(0, 'rgba(30,34,42,.4)'); s.addColorStop(1, 'rgba(30,34,42,0)'); c.fillStyle = s; c.fillRect(cx - 108, y + h, 216, 70);
     lay(c, x, y, w, h, 22, '#c3c6cb', 1.1); shape(c, x + 3, y + 3, w - 6, h - 6, 20); c.fillStyle = '#0a0b0d'; c.fill(); c.save(); shape(c, x + B, y + B, w - 2 * B, h - 2 * B, 7); c.clip(); photo(c, 'farland/hero-wide', x + B, y + B, w - 2 * B, h - 2 * B, 1, { lift: 0, at: [.75, .5] }); pane(c, 'safari', x + 90, y + 74, 560, 400, .42, { r: 14, lift: .6 }); pane(c, 'music', x + 430, y + 170, 520, 366, .4, { r: 14, lift: .7 }); c.fillStyle = `rgba(3,5,9,${(1 - L) ** 1.15 * .94})`; c.fillRect(x, y, w, h); c.restore();
-    pad.l = { v: L, a: fade(t, on(19, 0) + .06, on(20, 8) - .2, .12), signs: [['sun.max.fill', 0, .62]] }; pad.touch = [[...tip('l', L), fade(t, on(19, 3), on(20, 6), .1), .095]];
+    pad.l = { v: L, a: fade(t, on(19, 0) + .06, on(20, 8) - .2, .12), ends: ['sun.min.fill', 'sun.max.fill'] }; pad.touch = [[...tip('l', L), fade(t, on(19, 3), on(20, 6), .1), .095]];
     say(c, t, 'External', 104, 84, 146, on(19, 0), on(20, 8) - .2); say(c, t, 'monitors,', 104, 240, 146, on(19, 2), on(20, 8) - .2); say(c, t, '*too*', 104, 396, 146, on(19, 4), on(20, 8) - .2);
   });
 }
@@ -190,7 +195,7 @@ const CORNERS = { tl: 'rectangle.3.group', tr: 'speaker.slash.fill', br: 'lock.f
 {
   const a0 = on(20, 9), a1 = on(21, 13), N = 38, times = Array.from({ length: N }, (_, k) => { let a = a0, b = a1; for (let i = 0; i < 40; i++) { const m = (a + b) / 2; hand(m, a0, a1) < (k + .5) / N ? a = m : b = m; } return a; });
   scene(on(20, 8) - .1, on(22, 0), (c, t, p, pad) => {
-    const v = hand(t, a0, a1), kick = punch(t, times, .045); p[1] += kick * 2.6; pad.t = { v, a: fade(t, on(20, 8), on(22, 0) - .16, .12), signs: [] }; pad.touch = [[...tip('t', v), fade(t, on(20, 8) + .05, a1 + .1, .1), .082 - .006 * kick]];
+    const v = hand(t, a0, a1), kick = punch(t, times, .045); p[1] += kick * 2.6; pad.t = { v, a: fade(t, on(20, 8), on(22, 0) - .16, .12) }; pad.touch = [[...tip('t', v), fade(t, on(20, 8) + .05, a1 + .1, .1), .082 - .006 * kick]];
     pad.over = () => times.forEach((h, k) => { if (t < h || t > h + .4) return; const [x, y] = at(p, 't', (k + .5) / N); rings(c, x, y, t, [h], 138, '10,122,255', 4.5, .4); }); say(c, t, 'Feel every *step*', 960, 168, 220, on(20, 8), on(22, 0) - .16, { step: SIX * 2, align: 'center' });
   });
 }
@@ -226,9 +231,9 @@ const CORNERS = { tl: 'rectangle.3.group', tr: 'speaker.slash.fill', br: 'lock.f
 
 /* ---- 28 and three quarters to the end: every edge, and the trackpad becomes the icon ---- */
 {
-  const turn = on(29, 12), end = on(30, 0), lights = stabs(29), S = 372, CY = 352;
+  const turn = on(29, 12), end = on(30, 0), S = 372, CY = 352;
   scene(on(28, 12) - .05, 99, (c, t, p, pad) => {
-    const go = hand(t, turn - .06, end + .12), off = 1 - clamp((t - turn + .1) / .16); 'rtlb'.split('').forEach((k, i) => pad[k] = { v: spring(t, lights[i], .34), a: clamp((t - lights[i]) / .04) * off });
+    const go = hand(t, turn - .06, end + .12), off = 1 - clamp((t - turn + .1) / .16), v = mix(.3, 1, hand(t, on(29, 0), on(29, 9))), a = hand(t, on(29, 0), on(29, 4)) * off; /* the same movement as at the start */ for (const k of 'rtlb') pad[k] = { v, a, mid: true };
     pad.over = () => say(c, t, 'All from the *edge*', 960, 466, 126, on(28, 12), turn - .1, { align: 'center', step: SIX * 2 });
     if (go > 0) { pad.gone = true; const [x, y, w] = p, w2 = mix(w, S, go), h2 = mix(w / SIDE, S, go), y2 = mix(y, CY, go), r = mix(w * .03, S * .2237, go), a = hand(t, turn + .19, end + .1); surface(c, x - w2 / 2, y2 - h2 / 2, w2, h2, r); pad.over(); if (a > 0) { c.save(); c.globalAlpha = a; lay(c, x - w2 / 2, y2 - h2 / 2, w2, h2, r, '#fbfcfd', .8); shape(c, x - w2 / 2, y2 - h2 / 2, w2, h2, r); c.clip(); c.drawImage(pic('icon'), x - w2 / 2, y2 - w2 / 2 , w2, w2); if (h2 < w2) { /* the icon is square: while it is still wide, its middle shows */ } c.restore(); c.save(); c.globalAlpha = a; shape(c, x - w2 / 2, y2 - h2 / 2, w2, h2, r); c.lineWidth = 1.5; c.strokeStyle = 'rgba(20,40,46,.1)'; c.stroke(); c.restore(); } }
     say(c, t, 'GlassEdge', 960, 578, 210, end, 99, { align: 'center', weight: 640 }); say(c, t, 'Control your Mac from the *edge*', 960, 814, 74, on(30, 3), 99, { align: 'center', step: .05, weight: 540 });

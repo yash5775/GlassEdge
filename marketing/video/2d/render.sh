@@ -2,7 +2,8 @@
 # Makes the flat film:  render.sh <folder for the parts> [scale]
 # Scale 1 is 1920 x 1080 and scale 2 is 3840 x 2160. The result is GlassEdge-2D.mp4 in that folder.
 # Parts that exist already are kept: delete them after changing film.js or tools.js.
-# sound.m4a is the song (Mixkit) with the recorded sounds of ../sfx, made by ../3d/sound.py for the same bars.
+# sound.m4a is the song (Mixkit) with the recorded sounds of ../sfx. sound.py makes it; after changing sound.py:
+#   python3 -I sound.py <folder> && ffmpeg -y -i <folder>/sound.wav -af volume=2.5dB,aresample=192000,alimiter=limit=0.77:attack=1:release=60:level=0,aresample=48000 -c:a aac -b:a 256k -t 60 sound.m4a
 out=${1:A}; k=${2:-1}; mkdir -p $out; cd "${0:A:h}"; export PAGE="2d/film.html?film&scale=$k&n=${SAMPLES:-16}"; n=6
 one(){ [[ -s $out/part-$k-$1.mp4 ]] || { node ../shoot.mjs part $out/new-$k-$1.mp4 $k $(($1 * 10)) $(($1 * 10 + 10)) && mv $out/new-$k-$1.mp4 $out/part-$k-$1.mp4 } }
 for w in 0 1; do ( for ((j = w; j < n; j += 2)); do one $j || one $j; done ) & done; wait
