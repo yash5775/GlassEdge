@@ -1,6 +1,12 @@
 # GlassEdge
 
-Control your Mac from the edges of the trackpad. When you change the volume or brightness, macOS shows its own indicator. GlassEdge draws none of its own.
+Control your Mac from the edges of the trackpad.
+
+**Website:** [glassedge.plyxs.in](https://glassedge.plyxs.in)
+
+![Two pictures: the trackpad with a slider on its right edge, and the GlassEdge panel showing the volume](marketing/readme/volume.jpg)
+
+## Edges and corners
 
 | Edge or corner | What it does |
 | --- | --- |
@@ -10,9 +16,35 @@ Control your Mac from the edges of the trackpad. When you change the volume or b
 | Swipe or tap the bottom edge | Previous or next track, play or pause |
 | Double-tap a corner | An action you choose. The top right mutes the sound |
 
+When you change the volume or brightness, macOS shows its own indicator. GlassEdge draws none of its own.
+
 Each edge has its own on and off button in the panel. Edges can also take two fingers instead of one. Left and right can be swapped, and so can top and bottom, in **Settings › Edges**.
 
-It also arranges windows with two-finger swipes, keyboard shortcuts (⌃⌥ and a key), and by resizing two neighbouring windows together. A window you drag away from its place gets its old size back. Click the menu bar icon to see and change everything.
+![Two pictures: a MacBook with a slider on the left edge of its trackpad, and the keyboard light slider](marketing/readme/brightness.jpg)
+
+![Two pictures: a song with buttons to skip, and the actions for the four corners](marketing/readme/media.jpg)
+
+## Windows and the Dock
+
+Point at the top of a window, or at an app in the Dock, and swipe with two fingers.
+
+| Swipe | On a window | On an app in the Dock |
+| --- | --- | --- |
+| Up | Fills the screen | Shows its windows |
+| Left or right | Half of the screen | Next window |
+| To a corner | A quarter of the screen | |
+| Down | Goes back, or to the Dock | Hides the app |
+
+- Drag a window away from its place, and it gets its old size back.
+- Drag the border between two windows to resize both.
+- The trackpad taps when a window finds a place. You can switch that off in **Settings › Windows**.
+- Keyboard shortcuts with ⌃⌥ and a key do the same, and thirds too. Switch them on in **Settings › Windows**.
+
+![Two pictures: a window that moves to the right half of the screen, and two windows resized together](marketing/readme/windows.jpg)
+
+![Two pictures: an app in the Dock with its windows, and the panel with the settings for the edges](marketing/readme/dock.jpg)
+
+Click the menu bar icon to see and change everything.
 
 ## Install
 

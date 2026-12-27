@@ -129,5 +129,7 @@ const final=style==='tilt'&&!dark&&FINAL[q.get('shot')]; // pictures 3, 4 and 9 
 document.body.insertAdjacentHTML('beforeend',(final||{edge,tilt,desk,see,cards,objects}[style])());
 if(LINE)drawLines();
 // ?shot=3 shows only the third picture
+// ?cards=0 leaves out the small cards between two pictures, for pictures that stand alone (readme/)
+if(q.get('cards')==='0')document.head.insertAdjacentHTML('beforeend','<style>.tile{display:none}</style>');
 if(q.get('shot'))document.body.style.marginLeft=-(q.get('shot')-1)*W+'px';
 </script></body>
