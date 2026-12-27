@@ -155,12 +155,21 @@ const CORNERS = { tl: 'rectangle.3.group', tr: 'speaker.slash.fill', br: 'lock.f
 
 /* ---- 16 to 17: thirds, with three keys ---- */
 {
-  const press = [on(16, 0), on(16, 3), on(16, 6)], S = 196, KEYS = [['control', '⌃'], ['option', '⌥'], 'D', 'F', 'G'], X = [343, 563, 893, 1113, 1333];
+  const press = [on(16, 0), on(16, 3), on(16, 6)], S = 196, X = [367, 587, 917, 1137, 1357], Y = 812;
+  // The same real keys as in the keyboard scene: [where in the photo, word, sign].
+  const KEYS = [[194, 684, 155, 149, 'control', 'M4 9l4-4 4 4'], [368, 684, 155, 149, 'option', 'M2 4h3.5l5 9H14M9.5 4H14'], [672, 348, 155, 148], [845, 348, 155, 148], [1019, 348, 153, 148]];
+  const key = (j, lit) => once('key' + j + lit, () => paper(2 * (S + 40), 2 * (S + 40), c => {
+    const [x, y, w, h, word, sign] = KEYS[j], put = im => c.drawImage(im, x - 1, y - 1, w + 2, h + 2, 20, 20, S, S); c.imageSmoothingQuality = 'high'; c.scale(2, 2); if (!lit) return put(pic('keys'));
+    if (!word) return put(pic('letters')); text(c, word, 20 + S / 2, S - 14, 33, { color: '#fff', weight: 460, align: 'center' }); c.translate(20 + S / 2 - 21, 42); c.scale(2.7, 2.7); c.strokeStyle = '#fff'; c.lineWidth = 1.5; c.lineCap = c.lineJoin = 'round'; c.stroke(new Path2D(sign));
+  }));
   scene(on(16, 0) - .1, on(17, 0), (c, t) => {
     const o = hand(t, on(17, 0) - .24, on(17, 0) - .02), i = glide(t, on(16, 0) - .1, .45);
     ['notes', 'safari', 'photos'].forEach((n, k) => { const q = toss(t, press[k], .4, .76); if (t < press[k]) return; c.globalAlpha = clamp((t - press[k]) / .06) * (1 - o); pane(c, n, 104 + k * 580, 232 + 110 * (1 - q) - 60 * o, 552, 520, .5, { r: 20, lift: 1 }); c.globalAlpha = 1; });
-    KEYS.forEach((k, j) => { const d = j < 2 ? hand(t, on(16, 0) - .12, on(16, 0)) : punch(t, [press[j - 2]], .16), y = 806 + (1 - i) * 340 + o * 340, x = X[j] + 24, s = 1 - .045 * d; c.save(); c.translate(x + S / 2, y + S / 2 + d * 5); c.scale(s, s); lay(c, -S / 2, -S / 2, S, S, 36, '#17181b', mix(.7, .3, d)); shape(c, -S / 2, -S / 2, S, S, 36); const g = c.createLinearGradient(0, -S / 2, 0, S / 2); g.addColorStop(0, '#2c2d31'); g.addColorStop(1, '#1b1c1f'); c.fillStyle = g; c.fill(); if (Array.isArray(k)) { text(c, k[1], S / 2 - 26, -S / 2 + 66, 50, { color: '#fff', weight: 460, align: 'right' }); text(c, k[0], S / 2 - 24, S / 2 - 26, 32, { color: '#fff', weight: 480, align: 'right' }); } else text(c, k, 0, 28, 80, { color: '#fff', weight: 480, align: 'center' }); c.restore(); });
-    text(c, '+', 859, 806 + (1 - i) * 340 + o * 340 + 128, 84, { weight: 380, align: 'center', color: '#8a8d94' }); say(c, t, 'Or just press *keys*', 104, 36, 160, on(16, 0), on(17, 0) - .2, { step: SIX });
+    const dy = (1 - i) * 340 + o * 340, metal = (x, w) => { const m = 22, h = S + 2 * m; lay(c, x - m, Y - m + dy, w + 2 * m, h, 46, '#e2e4e7', .7); shape(c, x - m, Y - m + dy, w + 2 * m, h, 46); const g = c.createLinearGradient(0, Y + dy, 0, Y + h + dy); g.addColorStop(0, '#eceef0'); g.addColorStop(1, '#dcdee2'); c.fillStyle = g; c.fill(); c.lineWidth = 1; c.strokeStyle = 'rgba(70,74,84,.36)'; c.stroke(); };
+    metal(X[0], X[1] - X[0] + S); metal(X[2], X[4] - X[2] + S);
+    KEYS.forEach((k, j) => { const d = j < 2 ? hand(t, on(16, 0) - .12, on(16, 0)) : punch(t, [press[j - 2]], .22), s = 1 - .035 * d, z = S + 40; c.save(); c.translate(X[j] + S / 2, Y + S / 2 + dy + d * 2); c.scale(s, s); c.shadowColor = 'rgba(30,34,44,.5)'; c.shadowBlur = 5; c.shadowOffsetY = 2; c.drawImage(key(j, ''), -z / 2, -z / 2, z, z); c.shadowOffsetY = 0;
+      for (const [blur, a] of [[26, .6], [9, .8]]) { c.shadowColor = `rgba(222,234,255,${a * d})`; c.shadowBlur = blur; c.globalAlpha = mix(.82, 1, d); c.drawImage(key(j, 1), -z / 2, -z / 2, z, z); } c.restore(); });
+    text(c, '+', 850, Y + dy + 128, 84, { weight: 380, align: 'center', color: '#8a8d94' }); say(c, t, 'Or just press *keys*', 104, 36, 160, on(16, 0), on(17, 0) - .2, { step: SIX });
   });
 }
 
@@ -229,13 +238,47 @@ const CORNERS = { tl: 'rectangle.3.group', tr: 'speaker.slash.fill', br: 'lock.f
   });
 }
 
-/* ---- 28 and three quarters to the end: every edge, and the trackpad becomes the icon ---- */
+/* ---- 28 and three quarters to the end: one light runs once around the edge, and the trackpad becomes the logo ---- */
 {
-  const turn = on(29, 12), end = on(30, 0), S = 372, CY = 352;
+  // The logo is a pane of glass with a line around its corner. The trackpad turns into the pane, and the light into the line. Numbers in U are the ones in ../../icons/make.py.
+  const run = [on(28, 13), on(29, 9.5)], turn = on(29, 8.5), end = on(30, 0), S = 372, U = S / 1024, X = 960 - S / 2, Y = 352 - S / 2, PAD = [340, 152.5, 1580, 927.5], EASE = Math.PI / 12;
+  // The bend of the line in the logo, for a radius of 1: how far along, how far down, and the direction.
+  const BEND = (() => { const ramp = 2 * EASE, all = Math.PI / 2 + ramp, n = 1200, list = [[0, 0, 0]], dir = s => s < ramp ? s * s / 2 / ramp : s < all - ramp ? EASE + s - ramp : Math.PI / 2 - (all - s) ** 2 / 2 / ramp; let u = 0, v = 0; for (let i = 0; i < n; i++) { const h = dir((i + .5) * all / n); u += Math.cos(h) * all / n; v += Math.sin(h) * all / n; if (i % 30 === 29) list.push([u, v, dir((i + 1) * all / n)]); } return list; })(), FAR = BEND[40][0];
+  // The way around a box, clockwise from the middle of its top right corner. inset is how far inside the box it runs. Gives the place after s pixels, also for s below 0.
+  const around = ([x0, y0, x1, y1], r, inset) => {
+    const turn = (x, y, [ix, iy], [ox, oy]) => BEND.map(([u, v, h]) => { const a = (u - FAR) * r - Math.sin(h) * inset, b = v * r + Math.cos(h) * inset; return [x + ix * a + ox * b, y + iy * a + oy * b]; }), R = [1, 0], L = [-1, 0], T = [0, -1], D = [0, 1], first = turn(x1, y0, R, D);
+    const list = [...first.slice(20), ...turn(x1, y1, D, L), ...turn(x0, y1, L, T), ...turn(x0, y0, T, R), ...first.slice(0, 21)], far = [0]; for (let i = 1; i < list.length; i++) far.push(far[i - 1] + Math.hypot(list[i][0] - list[i - 1][0], list[i][1] - list[i - 1][1]));
+    const all = far.at(-1); return { all, at: s => { s = (s % all + all) % all; let a = 0, b = far.length - 1; while (b - a > 1) { const m = a + b >> 1; far[m] > s ? b = m : a = m; } const f = (s - far[a]) / (far[b] - far[a] || 1); return [mix(list[a][0], list[b][0], f), mix(list[a][1], list[b][1], f)]; } };
+  };
+  const HALF = (838 - 270 * FAR - 286 + ((Math.PI / 2 + 2 * EASE) * 270 - 52 * Math.PI / 2) / 2) * U; // half of the line in the logo
+  const trace = (c, way, a, b, n) => { c.beginPath(); for (let i = 0; i <= n; i++) c[i ? 'lineTo' : 'moveTo'](...way.at(mix(a, b, i / n))); };
   scene(on(28, 12) - .05, 99, (c, t, p, pad) => {
-    const go = hand(t, turn - .06, end + .12), off = 1 - clamp((t - turn + .1) / .16), v = mix(.3, 1, hand(t, on(29, 0), on(29, 9))), a = hand(t, on(29, 0), on(29, 4)) * off; /* the same movement as at the start */ for (const k of 'rtlb') pad[k] = { v, a, mid: true };
-    pad.over = () => say(c, t, 'All from the *edge*', 960, 466, 126, on(28, 12), turn - .1, { align: 'center', step: SIX * 2 });
-    if (go > 0) { pad.gone = true; const [x, y, w] = p, w2 = mix(w, S, go), h2 = mix(w / SIDE, S, go), y2 = mix(y, CY, go), r = mix(w * .03, S * .2237, go), a = hand(t, turn + .19, end + .1); surface(c, x - w2 / 2, y2 - h2 / 2, w2, h2, r); pad.over(); if (a > 0) { c.save(); c.globalAlpha = a; lay(c, x - w2 / 2, y2 - h2 / 2, w2, h2, r, '#fbfcfd', .8); shape(c, x - w2 / 2, y2 - h2 / 2, w2, h2, r); c.clip(); c.drawImage(pic('icon'), x - w2 / 2, y2 - w2 / 2 , w2, w2); if (h2 < w2) { /* the icon is square: while it is still wide, its middle shows */ } c.restore(); c.save(); c.globalAlpha = a; shape(c, x - w2 / 2, y2 - h2 / 2, w2, h2, r); c.lineWidth = 1.5; c.strokeStyle = 'rgba(20,40,46,.1)'; c.stroke(); c.restore(); } }
+    const m = hand(t, turn, end + .06), k = hand(t, turn + .06, end - .1), grow = (a, b) => a.map((v, i) => mix(v, b[i], m)), thick = mix(p[2] * .0115, 104 * U, m);
+    const [px, py, pw] = p, ph = pw / SIDE, in0 = pw * .049 - pw * .0115 / 2, box = [px - pw / 2 + in0, py - ph / 2 + in0, px + pw / 2 - in0, py + ph / 2 - in0], way = around(grow(box, [X - 700 * U, Y + 186 * U, X + 838 * U, Y + 1700 * U]), mix(pw * .05, 270 * U, m), thick / 2);
+    // The light: its head runs once around, its tail follows and closes up at the corner.
+    const half = mix(330, HALF, m), head = mix(-way.all, half, hand(t, run[0], run[1])), tail = mix(-way.all, -half, hand(t, run[0] + .2, run[1] + .2)), born = clamp((t - run[0] - .04) / .16), thin = 1 - hand(t, run[1] - .22, run[1] + .2), long = head - tail, color = mixes([10, 122, 255], [11, 122, 130], k);
+    const line = () => {
+      if (born <= 0 || long < 1) return; const n = Math.max(12, Math.ceil(long / 9)), [hx, hy] = way.at(head); c.save(); c.lineCap = c.lineJoin = 'round';
+      const g = c.createRadialGradient(hx, hy, 0, hx, hy, 340); for (let i = 0; i <= 8; i++) g.addColorStop(i / 8, `rgba(10,122,255,${.15 * born * thin * (1 - hand(i / 8, -.25, 1)) / .9})`); c.fillStyle = g; c.fillRect(hx - 340, hy - 340, 680, 680);
+      // Its glow (later its shadow), stronger towards the head.
+      const glow = thin > .01 ? 6 : 1; c.lineWidth = thick * .7; c.strokeStyle = `rgb(${color.map(Math.round)})`; for (let i = 0; i < glow; i++) { const far = mix(tail, head, thin * (.3 + .6 * i / 6)); trace(c, way, far, head, 40); c.globalAlpha = born / glow; shadow(c, mix(0, 4, m), mix(24, 12, m), `rgba(${mixes([10, 122, 255], [40, 70, 78], k).map(Math.round)},${mix(1, .28, k)})`); c.stroke(); } plain(c); c.globalAlpha = 1;
+      // Opaque pieces that fade into the color of the glass, so that they can overlap.
+      for (let i = 0; i < n; i++) { const f = (i + 1) / n, a = mix(1, f * f * (3 - 2 * f), thin) * born; trace(c, way, mix(tail, head, i / n), mix(tail, head, f), 2); c.lineWidth = thick * mix(1, .3 + .7 * f, thin); c.strokeStyle = `rgb(${mixes([231, 233, 236], color, a).map(Math.round)})`; c.stroke(); } c.restore();
+    };
+    const words = () => say(c, t, 'All from the *edge*', 960, 466, 126, on(28, 12), turn - .2, { align: 'center', step: SIX * 1.5 });
+    if (m <= 0) { pad.idle = 1 - hand(t, run[0], on(29, 5)); pad.over = () => { c.save(); shape(c, px - pw / 2, py - ph / 2, pw, ph, pw * .03); c.clip(); line(); c.restore(); words(); }; }
+    else {
+      pad.gone = true; const rest = [px - pw / 2, py - ph / 2, px + pw / 2, py + ph / 2], [x, y, x1, y1] = grow(rest, [X, Y, X + S, Y + S]), w = x1 - x, h = y1 - y, r = mix(pw * .03, S * .2237, m), [gx, gy, gx1, gy1] = grow(rest, [X - 40, Y + 362 * U, X + 662 * U, Y + S + 40]), gw = gx1 - gx, gh = gy1 - gy, gr = mix(pw * .03, 96 * U, m);
+      lay(c, x, y, w, h, r, '#ffffff', mix(1.1, .8, m)); c.save(); shape(c, x, y, w, h, r); c.clip(); const paper = c.createLinearGradient(0, y, 0, y + h); paper.addColorStop(.12, '#ffffff'); paper.addColorStop(1, '#d8dee1'); c.fillStyle = paper; c.fillRect(x, y, w, h);
+      // The pane: the trackpad, on its way to the teal glass of the logo.
+      shadow(c, 3, 14, `rgba(30,60,68,${.22 * m})`); shape(c, gx, gy, gw, gh, gr); c.fillStyle = '#e3e5e8'; c.fill(); plain(c); c.save(); shape(c, gx, gy, gw, gh, gr); c.clip(); c.drawImage(pic('trackpad'), gx, gy, gw, gh); let g = c.createLinearGradient(gx, gy, gx + gw * .35, gy + gh); g.addColorStop(0, 'rgba(255,255,255,.5)'); g.addColorStop(.55, 'rgba(255,255,255,.12)'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(gx, gy, gw, gh);
+      c.globalAlpha = k; g = c.createLinearGradient(0, gy, 0, y + h); g.addColorStop(0, '#87bac0'); g.addColorStop(.5, '#92bfc4'); g.addColorStop(1, '#a8c8cb'); c.fillStyle = g; c.fillRect(gx, gy, gw, gh); c.globalAlpha = 1;
+      shape(c, gx, gy, gw, gh, gr); c.lineWidth = mix(pw * .0072, 2.4, m); c.strokeStyle = `rgba(${mixes([255, 255, 255], [205, 250, 252], k).map(Math.round)},.75)`; c.stroke(); shape(c, gx, gy, gw, gh, gr); c.lineWidth = pw * .0034; c.strokeStyle = `rgba(141,144,150,${1 - m})`; c.stroke(); c.restore(); line();
+      // The last step is the real icon, with its real glass. Then a light passes over it once.
+      const a = hand(t, end - .06, end + .16); if (a > 0) { c.globalAlpha = a; c.drawImage(pic('icon'), x, y, w, h); c.globalAlpha = 1; }
+      const q = (t - end - .12) / .8; if (q > 0 && q < 1) { const s = mix(-.5, 1.5, hand(q, 0, 1)) * S, b = c.createLinearGradient(X + s - 70, Y, X + s + 70, Y + 56); b.addColorStop(0, 'rgba(255,255,255,0)'); b.addColorStop(.5, 'rgba(255,255,255,.55)'); b.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = b; c.fillRect(X, Y, S, S); }
+      c.restore(); shape(c, x, y, w, h, r); c.lineWidth = 1.5; c.strokeStyle = `rgba(20,40,46,${.1 * m})`; c.stroke(); words();
+    }
     say(c, t, 'GlassEdge', 960, 578, 210, end, 99, { align: 'center', weight: 640 }); say(c, t, 'Control your Mac from the *edge*', 960, 814, 74, on(30, 3), 99, { align: 'center', step: .05, weight: 540 });
   });
 }

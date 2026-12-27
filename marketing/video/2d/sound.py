@@ -201,9 +201,15 @@ for k, (name, db, how) in enumerate([
         ('2585', -15, {}), ('3096', -16, {}), ('1120', -14, dict(pitch=.85)), ('1464', -18, {}), ('2605', -18, {}), ('1530', -18, {}),
         ('2607', -18, {}), ('2354', -18, {}), ('1433', -13, {}), ('2849', -13, {}), ('1461', -18, dict(pitch=.75))]):
     hit(on(26, 4 * k) + .02, name, db, (-.25, .25)[k % 2], .25, **how)
-# to the end: the four edges open like at the start, and the trackpad turns into the icon
-air(on(29, 4.5), '163', -25, 0, 2600, a=1.1, b=3., into=.3, out=.5)
-air(on(29, 15), '1468', -18, 0)
+# to the end: one light runs around the edge, and the trackpad turns into the logo
+go, stop = on(28, 13), on(29, 9.5)
+x = clip('163', a=1.1, b=1.1 + stop - go + .5, high=3000, into=.3, out=.5)
+way = ease((np.arange(len(x)) / R) / (stop - go))
+# It is where the light is (right, below, left, above, right), and as loud as the light is fast.
+side = np.interp(way, [0, .1, .19, .5, .69, 1], [.6, .6, .6, -.6, -.6, .6])
+speed = np.interp(np.arange(len(x)) / R, [0, (stop - go) * .5, stop - go + .25, 9], [.25, 1, .12, 0])[:, None]
+put(go, x * speed * np.stack([np.cos((side + 1) * np.pi / 4), np.sin((side + 1) * np.pi / 4)], 1) * 1.414, -20, 0, .3)
+air((on(29, 8.5) + on(30, 0)) / 2, '1468', -19, 0)
 hit(on(30, 0) + .02, '788', -13, 0, .3, high=500)
 hit(on(30, 1), '870', -26, 0, .5)
 
