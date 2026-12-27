@@ -1,0 +1,255 @@
+<!DOCTYPE html><meta charset="utf-8"><title>GlassEdge film</title>
+<!-- Open it in Chrome to look at it. render.sh saves it as a video. render(t) places everything at t seconds, photograph(t) also waits for the footage. -->
+<style>
+@font-face{font-family:Int;src:url(../fonts/inter-latin-opsz-normal.woff2);font-weight:100 900}
+*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;background:#000}
+#film{position:absolute;left:0;top:0;width:1920px;height:1080px;overflow:hidden;background:#000;color:#fff;font-family:Int,sans-serif;-webkit-font-smoothing:antialiased;transform-origin:0 0}
+.a{position:absolute}.full{position:absolute;inset:0}img,canvas,svg{display:block}
+.sq{border-radius:calc(var(--r)*1.528665);corner-shape:superellipse(1.7)}
+.t{position:absolute;white-space:nowrap;font-weight:680;letter-spacing:-.05em;line-height:.98}
+.win{position:absolute;left:0;top:0;overflow:hidden;background:#111;box-shadow:0 0 0 .75px rgba(0,0,0,.4),0 30px 80px rgba(0,0,0,.45),0 6px 18px rgba(0,0,0,.3)}
+.win canvas{position:absolute;left:50%;top:50%}
+</style><body><div id="film"></div><script src="clips/keys.js"></script>
+<svg width="0" height="0" style="position:absolute"><filter id="cut" color-interpolation-filters="sRGB"><feColorMatrix values="0 0 0 0 .035  0 0 0 0 .03  0 0 0 0 .04  -1.9 0 0 0 1.35"/></filter></svg>
+<script>
+const LENGTH=57, film=document.getElementById('film'), $=(html,into=film)=>{into.insertAdjacentHTML('beforeend',html);return into.lastElementChild};
+const clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x)), mix=(a,b,t)=>a+(b-a)*t, S=(e,o)=>{for(const k in o)e.style[k]=o[k]};
+/* ---- time ---- */
+// A hand moving: starts and stops softly.
+const hand=(t,a,b)=>{const x=clamp((t-a)/(b-a));return x*x*x*(x*(6*x-15)+10)};
+// Apple's spring without a bounce. response is in seconds.
+const spring=(t,at,response=.4)=>{const x=(t-at)*2*Math.PI/response;return x<=0?0:1-(1+x)*Math.exp(-x)};
+// The same, with a softer start, for the camera and for things that carry weight. Settles after about d seconds.
+const glide=(t,at,d=1.15)=>{const x=(t-at)*10/d;return x<=0?0:1-Math.exp(-x)*(1+x+x*x/2+x*x*x/6)};
+const way=(t,first,stops,d)=>stops.reduce((v,[at,to,own],i)=>{const from=i?stops[i-1][1]:first,p=glide(t,at,own||d);return v.map((x,k)=>x+(to[k]-from[k])*p)},[...first]);
+const fade=(t,a,b,quick=.2)=>clamp((t-a)/quick)*(1-clamp((t-b)/quick));
+
+/* ---- footage ---- */
+// Every clip moves on by one frame 30 times a second, so each of its frames lasts exactly two frames of the film.
+const FPS={keys:24,keyslit:24,wave:25,cat:25,orange:24e3/1001,black:24e3/1001,camels:24,crowd:30,peak:30,aurora:30,valley:3e4/1001,palms:24e3/1001,city:24e3/1001,train:3e4/1001,reef:3e4/1001,surfer:25};
+const LAST={keys:263,keyslit:263,wave:274,cat:149,orange:275,black:287,camels:119,crowd:119,peak:130,aurora:209,valley:209,palms:191,city:191,train:269,reef:275,surfer:182};
+const tape={},views=[];
+// A clip is opened when it is needed and closed again soon after: a browser can only hold a few.
+let turn=0;const open=n=>tape[n]??=(()=>{const v=document.createElement('video');v.muted=true;v.preload='auto';v.src=`clips/${n}.mp4`;return {v,at:-1,ok:new Promise((yes,no)=>{v.onloadeddata=yes;v.onerror=()=>no(new Error('Cannot open '+v.src))})}})();
+const seek=async(n,f)=>{const c=open(n);c.used=turn;await c.ok;if(c.at===f)return;c.at=f;await new Promise((yes,no)=>{const late=setTimeout(()=>no(new Error(`${n} does not show frame ${f}`)),9e3);c.v.onseeked=()=>{clearTimeout(late);yes()};c.v.currentTime=(f+.5)/FPS[n]})};
+const close=()=>{turn++;for(const n in tape)if(tape[n].used<turn-40){const {v}=tape[n];delete tape[n];v.removeAttribute('src');v.load()}};
+// A picture of a clip that covers w x h.
+const pic=(n,w,h,into,css='')=>{const e=$(`<canvas width="${w}" height="${h}" class="a" style="width:${w}px;height:${h}px;${css}"></canvas>`,into),v={e,n,w,h,c:e.getContext('2d'),f:-1,drawn:-1,live:false};views.push(v);return v};
+const run=(v,f)=>{v.f=Math.round(clamp(f,0,LAST[v.n]));v.live=true};
+const step=(t,a)=>Math.floor((t-a)*30+.01);
+const cover=v=>{const s=tape[v.n].v,k=Math.max(v.w/s.videoWidth,v.h/s.videoHeight),w=s.videoWidth*k,h=s.videoHeight*k;v.c.drawImage(s,(v.w-w)/2,(v.h-h)/2,w,h)};
+const expose=()=>{const need={};for(const v of views)if(v.live&&(v.drawn!==v.f||v.after))((need[v.n]??={})[v.f]??=[]).push(v);
+ return Promise.all(Object.entries(need).map(async([n,fs])=>{for(const f in fs){await seek(n,+f);for(const v of fs[f]){cover(v);v.drawn=v.f;v.after?.(v)}}}))};
+
+/* ---- planes in space ---- */
+// 3 x 3 matrices, row by row. plane() puts a w x h rectangle on four corners.
+const mul=(a,b)=>[0,1,2].flatMap(i=>[0,1,2].map(j=>a[3*i]*b[j]+a[3*i+1]*b[3+j]+a[3*i+2]*b[6+j]));
+const plane=(w,h,[[x0,y0],[x1,y1],[x2,y2],[x3,y3]])=>{const a=x1-x2,b=x3-x2,c=x0-x1+x2-x3,d=y1-y2,e=y3-y2,f=y0-y1+y2-y3,n=a*e-b*d,g=(c*e-b*f)/n,k=(a*f-c*d)/n;return [(x1-x0+g*x1)/w,(x3-x0+k*x3)/h,x0,(y1-y0+g*y1)/w,(y3-y0+k*y3)/h,y0,g/w,k/h,1]};
+const inv=m=>{const [a,b,c,d,e,f,g,h,i]=m,A=e*i-f*h,B=f*g-d*i,C=d*h-e*g,n=a*A+b*B+c*C;return [A,c*h-b*i,b*f-c*e,B,a*i-c*g,c*d-a*f,C,b*g-a*h,a*e-b*d].map(v=>v/n)};
+const at=(m,x,y)=>{const w=m[6]*x+m[7]*y+m[8];return [(m[0]*x+m[1]*y+m[2])/w,(m[3]*x+m[4]*y+m[5])/w]};
+const css=m=>`matrix3d(${[m[0],m[3],0,m[6],m[1],m[4],0,m[7],0,0,1,0,m[2],m[5],0,m[8]].join()})`;
+// The camera flies into a screen: its corners on the way from one place to another, growing evenly to the eye.
+const fly=(a,b,p)=>{const mid=q=>[0,1].map(i=>(q[0][i]+q[1][i]+q[2][i]+q[3][i])/4),wide=q=>(Math.hypot(q[1][0]-q[0][0],q[1][1]-q[0][1])+Math.hypot(q[2][0]-q[3][0],q[2][1]-q[3][1]))/2,ca=mid(a),cb=mid(b),wa=wide(a),wb=wide(b),w=wa*(wb/wa)**p,k=(w-wa)/(wb-wa);
+ return a.map((q,i)=>[0,1].map(j=>mix(ca[j],cb[j],k)+w*mix((q[j]-ca[j])/wa,(b[i][j]-cb[j])/wb,p)))};
+
+/* ---- the scenes ---- */
+const A=0,B=6.6,C=10.8,E=14.6,F=23,G=30.5,H=37.6,K=41.2,M=44.6,P=48.4,J=52.6;
+const cue={rim:[.55,.8,1.05,1.3],key:[3.35,5.35],vol:[7.55,9.7],bri:[12.05,13.6],
+ pause:16.6,play:17.6,seek:[18.75,20.05],next:[20.75,21.85],
+ tap:[[22.72,22.92],[25.45,25.65],[27.75,27.95],[29.25,29.45]],
+ win:[[31.25,31.6],[32.25,32.6],[33.65,34],[34.6,34.95]],drag:[35.65,36.3,36.45,37.2],
+ dock:[[38.25,38.6],[39.3,39.65],[40.35,40.7]],third:[42.0,42.7,43.4],mon:[45.6,47.2],
+ zoom:48.3,open:49.35,corners:50.35,settings:51.2,frame:54.25};
+const scenes={},scene=(k,a,b,css='')=>{const e=$(`<div class="full" style="overflow:hidden;${css}"></div>`);scenes[k]={e,a,b};return e};
+
+/* ---- words, bars and lights that several scenes use ---- */
+const words=[];
+// Words come up one after the other, out of a soft blur.
+const say=(into,text,x,y,size,a,b,css='')=>{const e=$(`<div class="t" style="left:${x}px;top:${y}px;font-size:${size}px;${css}">${text.split(' ').map(w=>`<span style="display:inline-block">${w}</span>`).join(' ')}</div>`,into);words.push({e,a,b,size,w:[...e.children]});return e};
+const speak=t=>{for(const w of words){const yes=t>=w.a&&t<w.b+.22;w.e.style.visibility=yes?'':'hidden';if(!yes)continue;w.e.style.opacity=1-clamp((t-w.b)/.2);
+ w.w.forEach((s,i)=>{const p=spring(t,w.a+i*.07,.6);S(s,{transform:`translateY(${(1-p)*w.size*.34}px)`,opacity:clamp((t-w.a-i*.07)/.22),filter:p<.98?`blur(${(1-p)*w.size*.09}px)`:'none'})})}};
+const icon=(n,h,css='')=>`<img src="../sym/${n}-w.png" style="height:${h}px;width:auto;${css}">`;
+// A bar along an edge of the film. The finger is the white disc on it.
+const T=20,IN=46;
+const rail=(into,side,sym,name)=>{const v=side==='l'||side==='r',len=v?760:1500,box=v?`${side==='l'?'left':'right'}:${IN}px;top:${(1080-len)/2}px;width:${T}px;height:${len}px`:`${side==='t'?'top':'bottom'}:${IN}px;left:${(1920-len)/2}px;height:${T}px;width:${len}px`;
+ const e=$(`<div class="full"><div class="a" style="${box};border-radius:99px;background:rgba(255,255,255,.26);box-shadow:0 0 0 .75px rgba(0,0,0,.12),0 4px 26px rgba(0,0,0,.28);overflow:hidden;-webkit-backdrop-filter:blur(14px)"><div class="full" style="background:#fff"></div></div><div class="a" style="left:0;top:0;width:64px;height:64px;margin:-32px;border-radius:50%;background:#fff;box-shadow:0 0 0 14px rgba(255,255,255,.24),0 0 70px 26px rgba(255,255,255,.34),0 8px 26px rgba(0,0,0,.35)"></div><div class="a" style="left:0;top:0;width:360px;height:120px;display:flex;flex-direction:column;justify-content:center;gap:4px;text-shadow:0 2px 26px rgba(0,0,0,.4)"><div style="font-size:66px;line-height:1;font-weight:680;letter-spacing:-.05em;font-variant-numeric:tabular-nums"></div><div style="display:flex;align-items:center;gap:10px;font-size:26px;font-weight:560;letter-spacing:-.02em">${sym?icon(sym,24,'filter:drop-shadow(0 2px 12px rgba(0,0,0,.4))'):''}${name}</div></div></div>`,into),[track,disc,tag]=e.children;
+ S(tag,side==='r'?{alignItems:'flex-end'}:{});
+ const go=(level,on,down=1,num)=>{e.style.display=on>0?'':'none';if(on<=0)return;const o=(1-on)*60;S(e,{opacity:on,transform:side==='r'?`translateX(${o}px)`:side==='l'?`translateX(${-o}px)`:`translateY(${side==='t'?-o:o}px)`});
+  track.firstChild.style.clipPath=v?`inset(${(1-level)*100}% 0 0 0)`:`inset(0 ${(1-level)*100}% 0 0)`;
+  const x=side==='l'?IN+T/2:side==='r'?1920-IN-T/2:(1920-len)/2+len*level,y=side==='t'?IN+T/2:side==='b'?1080-IN-T/2:(1080+len)/2-len*level;
+  S(disc,{transform:`translate(${x}px,${y}px) scale(${mix(1.5,1,down)})`,opacity:down});tag.firstChild.textContent=num??Math.round(level*100);
+  S(tag,{transform:side==='r'?`translate(${x-60-360}px,${clamp(y-60,60,900)}px)`:side==='l'?`translate(${x+62}px,${clamp(y-60,60,900)}px)`:`translate(${clamp(x-180,60,1500)}px,${side==='t'?y+46:y-172}px)`})};go.e=e;return go};
+// A light under two quick taps in a corner of the film.
+const corner=(into,k)=>{const l=k[1]==='l',t=k[0]==='t',e=$(`<div class="a" style="left:${l?0:1920}px;top:${t?0:1080}px;width:0;height:0">${[0,1].map(()=>'<div class="a" style="width:900px;height:900px;margin:-450px;border-radius:50%;border:5px solid #fff"></div>').join('')}<div class="a" style="width:1100px;height:1100px;margin:-550px;border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.95),rgba(255,255,255,.35) 32%,rgba(255,255,255,0) 68%)"></div><div class="a" style="width:84px;height:84px;margin:-42px;border-radius:50%;background:#fff;box-shadow:0 0 0 16px rgba(255,255,255,.25)"></div></div>`,into),[r1,r2,glow,dot]=e.children;
+ return (now,taps)=>{const yes=now>taps[0]-.25&&now<taps[1]+.9;e.style.display=yes?'':'none';if(!yes)return;let g=0,d=0;[r1,r2].forEach((r,i)=>{const p=clamp((now-taps[i])/.75),q=1-(1-p)**3;S(r,{transform:`scale(${.12+.95*q})`,opacity:now<taps[i]?0:(1-p)*.8});g=Math.max(g,fade(now,taps[i]-.05,taps[i]+.04,.09)+(i?1-clamp((now-taps[1]-.05)/.6):0)*.35);d=Math.max(d,fade(now,taps[i]-.07,taps[i]+.05,.07))});
+  S(glow,{opacity:clamp(g)*.9,transform:`scale(${.7+.3*clamp(g)})`});S(dot,{opacity:d,transform:`translate(${l?72:-72}px,${t?72:-72}px) scale(${mix(1.5,1,d)})`})}};
+// Two fingers that push something.
+const pair=into=>{const e=$(`<div class="a" style="left:0;top:0">${[0,1].map(()=>'<div class="a" style="height:58px;margin-top:-29px;left:0;top:0;border-radius:99px;transform-origin:0 50%;background:linear-gradient(90deg,rgba(255,255,255,0),rgba(255,255,255,.55))"></div>').join('')}${[0,1].map(()=>'<div class="a" style="left:0;top:0;width:58px;height:58px;margin:-29px;border-radius:50%;background:#fff;box-shadow:0 0 0 12px rgba(255,255,255,.26),0 8px 24px rgba(0,0,0,.3)"></div>').join('')}</div>`,into),q=[...e.children];
+ return (t,moves)=>{const m=moves.find(([[a,b]])=>t>a-.22&&t<b+.16);e.style.display=m?'':'none';if(!m)return;const [[a,b],x,y,dx,dy]=m,on=fade(t,a-.22,b+.02,.13),p=hand(t,a,b),back=hand(t-.13,a,b),n=Math.hypot(dx,dy),ux=dx/n,uy=dy/n;[-1,1].forEach((s,i)=>{const cx=x+dx*p-uy*44*s+ux*(s>0?10:-10),cy=y+dy*p+ux*44*s+uy*(s>0?10:-10),l=(p-back)*n;S(q[2+i],{transform:`translate(${cx}px,${cy}px) scale(${mix(1.45,1,on)})`,opacity:on});S(q[i],{width:l+'px',opacity:on*clamp(l/40),transform:`translate(${cx-ux*l}px,${cy-uy*l}px) rotate(${Math.atan2(dy,dx)}rad)`})})}};
+const lights='<div class="a" style="left:0;top:0;right:0;height:76px;background:linear-gradient(rgba(0,0,0,.34),transparent)"></div>'+['#ff5f57','#febc2e','#28c840'].map((c,i)=>`<div class="a" style="left:${22+i*24}px;top:21px;width:15px;height:15px;border-radius:50%;background:${c}"></div>`).join('');
+// A Mac window with film in it. Its picture always covers it.
+const win=(into,n,w,h,r=18)=>{const e=$(`<div class="win sq" style="--r:${r}px"></div>`,into),v=pic(n,w,h,e);$(`<div class="full">${lights}</div>`,e);return {e,v,put(x,y,W,H,o={}){const k=Math.max(W/w,H/h);S(e,{width:W+'px',height:H+'px',transform:`translate(${x}px,${y}px) scale(${o.k??1})`,opacity:o.o??1,display:(o.o??1)>0?'':'none'});S(v.e,{transform:`translate(-50%,-50%) scale(${k})`})}}};
+const shade=(into,css)=>$(`<div class="full" style="background:${css}"></div>`,into);
+
+/* ---- A: a real trackpad, and a light that runs along its edges ---- */
+const a=scene('A',A,B),aKeys=pic('keys',1920,1080,a),aLit=pic('keyslit',1920,1080,a,'mix-blend-mode:screen');
+const padPlane=$('<div class="a" style="left:0;top:0;width:1000px;height:625px;transform-origin:0 0;mix-blend-mode:screen"></div>',a),RIM={l:[14,14,14,597],t:[14,14,972,14],r:[972,14,14,597],b:[14,597,972,14]},rims={};
+for(const k in RIM){const r=RIM[k],v=k==='l'||k==='r';rims[k]=$(`<div class="a" style="left:0;top:0;width:1000px;height:625px"><div class="a" style="left:${r[0]-(v?16:0)}px;top:${r[1]-(v?0:16)}px;width:${r[2]+(v?32:0)}px;height:${r[3]+(v?0:32)}px;border-radius:40px;background:#cfe0ff;filter:blur(20px);opacity:.75"></div><div class="a" style="left:${r[0]}px;top:${r[1]}px;width:${r[2]}px;height:${r[3]}px;border-radius:9px;background:#fff"></div></div>`,padPlane)}
+const aFinger=$('<div class="a" style="left:0;top:0;width:360px;height:360px;margin:-180px;background:radial-gradient(circle,#fff 9%,rgba(255,255,255,.55) 12%,rgba(205,222,255,.3) 24%,rgba(205,222,255,0) 68%)"></div>',padPlane);
+say(padPlane,'Your trackpad',78,92,122,.75,2.85);say(padPlane,'has edges.',78,214,122,1.0,2.92);
+say(padPlane,'Slide the top',372,86,94,3.1,6.7);say(padPlane,'to light the keys.',372,180,94,3.3,6.7);
+aLit.after=v=>{const [x,y,ux,uy,on]=aLit.edge,c=v.c,g=c.createLinearGradient(x-ux*150,y-uy*150,x+ux*150,y+uy*150);g.addColorStop(0,'rgba(0,0,0,0)');g.addColorStop(1,'#000');c.fillStyle=g;c.fillRect(0,0,1920,1080);c.fillStyle=`rgba(0,0,0,${1-on})`;c.fillRect(0,0,1920,1080)};
+
+/* ---- B: volume. The sea gets louder ---- */
+const b=scene('B',B,C),bWave=pic('wave',1920,1080,b);shade(b,'linear-gradient(100deg,rgba(2,18,32,.62),rgba(2,18,32,0) 62%)');
+const bWord=$('<div class="t" style="left:96px;top:92px;font-size:450px;transform-origin:0 0;letter-spacing:-.06em">Louder.</div>',b),bRail=rail(b,'r','speaker.wave.3.fill','Right edge');
+
+/* ---- C: brightness. Someone is asleep ---- */
+const c=scene('C',C,E),cCat=pic('cat',1920,1080,c),cAsk=say(c,'Too bright?',300,92,150,C+.2,12.25,'color:#1d1b16'),cRail=rail(c,'l','sun.max.fill','Left edge');say(c,'Sleep well.',300,92,150,13.1,E);
+
+/* ---- E: music. Tap, slide, next ---- */
+const e=scene('E',E,F+1.75),eMan=pic('orange',1920,1080,e),eShade=shade(e,'linear-gradient(0deg,rgba(60,16,0,.5),rgba(60,16,0,0) 46%)'),eColour=$('<div class="full" style="background:#ff4f9a"></div>',e),
+ eNext=[0,1].map(i=>$(`<div class="t" style="left:0;top:${i?-70:-70}px;width:1920px;text-align:center;font-size:${i?830:830}px;font-weight:800;letter-spacing:-.075em;color:#fff">Next</div>`,e)),
+ eBlack=pic('black',1920,1080,e,'filter:url(#cut)'),eRail=rail(e,'b','','');
+say(e,'Tap to pause.',110,90,150,16.62,17.55);say(e,'Tap to play.',110,90,150,17.62,18.45);say(e,'Slide to seek.',110,90,150,18.6,20.4);
+const VIOLET='#5a4bff',eTap=$('<div class="a" style="left:0;top:0;width:900px;height:900px;margin:-450px;border-radius:50%;background:radial-gradient(circle,#fff 4%,rgba(255,255,255,.55) 5.500%,rgba(255,255,255,.22) 22%,rgba(255,255,255,0) 66%)"></div>',e);
+const eSign=['pause.fill','play.fill'].map(n=>$(`<div class="a" style="left:860px;top:430px;width:200px;height:200px;display:grid;place-items:center;filter:drop-shadow(0 8px 40px rgba(60,16,0,.55))">${icon(n,190)}</div>`,e));
+
+/* ---- F: four corners ---- */
+const f=scene('F',F,G,'background:#07090c'),fWall=pic('aurora',480,270,f,'left:-60px;top:-60px;width:2040px;height:1200px;filter:blur(38px) brightness(.62) saturate(1.1)');
+const GRID=[['wave',80,250,560,330],['black',690,214,600,352],['reef',1340,262,500,310],['city',120,640,470,290],['camels',640,620,580,340],['palms',1270,632,560,322]];
+const fWins=GRID.map(([n])=>win(f,n,n==='camels'?1920:960,n==='camels'?1080:540,16));
+S(fWins[1].e,{background:VIOLET});S(fWins[1].v.e,{filter:'url(#cut)'});say(f,'Mission Control',92,64,112,F+.12,24.5);
+const fMain=$('<div class="full"></div>',f),fCam=pic('camels',1920,1080,fMain),fCrowd=pic('crowd',1920,1080,fMain),fPeak=pic('peak',1920,1080,fMain);
+const fShot=$('<div class="a sq" style="--r:14px;left:0;top:0;width:1920px;height:1080px;overflow:hidden;transform-origin:0 0;box-shadow:0 0 0 14px #fff,0 60px 160px rgba(0,0,0,.6)"></div>',fMain),fStill=pic('camels',1920,1080,fShot),fFlash=$('<div class="full" style="background:#fff"></div>',fMain);
+const fLock=$('<div class="full"><div class="full" style="background:rgba(4,10,22,.2)"></div><div class="a" style="left:0;right:0;top:120px;text-align:center;font-size:44px;font-weight:600;letter-spacing:-.02em">Sunday 27 December</div><div class="a" style="left:0;right:0;top:150px;text-align:center;font-size:290px;line-height:1.1;font-weight:640;letter-spacing:-.055em;font-variant-numeric:tabular-nums">9:41</div></div>',fMain);
+say(f,'Double-tap a corner.',96,70,132,24.95,25.72);say(f,'Screenshot',96,890,132,25.78,26.72);
+say(f,'Mute',1920-396,64,132,28,28.63);say(f,'Lock Screen',1920-850,890,132,29.5,G);
+const fCorner={tl:corner(film,'tl'),bl:corner(f,'bl'),tr:corner(f,'tr'),br:corner(f,'br')};
+const eCorner=corner(e,'tl');
+
+/* ---- G: windows ---- */
+const g=scene('G',G,H),gWall=pic('aurora',1920,1080,g),BAR=38;
+const bar=(into,w,k=1)=>$(`<div class="a" style="left:0;top:0;width:${w}px;height:${BAR*k}px;background:linear-gradient(rgba(0,0,0,.36),rgba(0,0,0,.16));display:flex;align-items:center;gap:${22*k}px;padding:0 ${20*k}px;font-size:${16.5*k}px;font-weight:520;letter-spacing:-.01em">${icon('apple.logo',18*k)}<b style="font-weight:720">Finder</b>${['File','Edit','View','Go','Window','Help'].map(t=>`<span>${t}</span>`).join('')}<span style="flex:1"></span><span class="slot" style="width:${21*k}px;height:${21*k}px;position:relative"></span>${icon('wifi',16*k)}${icon('switch.2',16*k)}<span>Sun 27 Dec&nbsp; 9:41</span></div>`,into);
+bar(g,1920);const gA=win(g,'train',1920,1080),gB=win(g,'surfer',1280,1080),gPair=pair(g),gGrip=$('<div class="a" style="left:0;top:0;width:12px;height:150px;margin:-75px -6px;border-radius:9px;background:#fff;box-shadow:0 4px 24px rgba(0,0,0,.5)"><div class="a" style="left:-26px;top:46px;width:64px;height:64px;border-radius:50%;background:#fff;box-shadow:0 0 0 14px rgba(255,255,255,.26),0 8px 26px rgba(0,0,0,.35)"></div></div>',g);
+const gTags=[['Full screen',31.5,32.35],['Left half',32.5,33.6],['Quarter',33.9,34.62],['Right half',34.85,35.6],['Resize both at once',35.5,37.7]].map(([s,p,q])=>({e:$(`<div class="t" style="left:0;top:0;font-size:112px;text-shadow:0 6px 60px rgba(0,0,0,.55)">${s}</div>`,g),a:p,b:q}));
+
+/* ---- H: the Dock ---- */
+const h=scene('H',H,K),hWall=pic('valley',1920,1080,h);shade(h,'linear-gradient(rgba(4,16,10,.42),rgba(4,16,10,0) 38%)');
+const APPS=['finder','safari','messages','mail','maps','photos','calendar','notes','music','settings'],DI=136,DW=APPS.length*DI+40,DX=(1920-DW)/2,DY=1080-DI-62;
+const hFan=['palms','reef','city'].map(n=>win(h,n,960,600,20));
+const hDock=$(`<div class="a sq" style="--r:44px;left:${DX}px;top:${DY}px;width:${DW}px;height:${DI+34}px;background:rgba(255,255,255,.34);-webkit-backdrop-filter:blur(40px) saturate(1.5);backdrop-filter:blur(40px) saturate(1.5);box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.45),0 0 0 .75px rgba(0,0,0,.2),0 24px 60px rgba(0,0,0,.3)">${APPS.map((n,i)=>`<img src="dock/${n}.webp" class="a" style="left:${20+i*DI}px;top:12px;width:${DI}px;height:${DI}px">${i<6?`<div class="a" style="left:${20+i*DI+DI/2-4}px;top:${DI+17}px;width:8px;height:8px;border-radius:50%;background:rgba(0,0,0,.6)"></div>`:''}`).join('')}</div>`,h),hPair=pair(h),APP=[DX+20+5.5*DI,DY+12+DI/2];
+say(h,'Swipe on the Dock.',110,84,120,H+.1,38.42);say(h,'See its windows.',110,84,120,38.5,39.42);say(h,'Flip through them.',110,84,120,39.5,40.45);say(h,'Hide them.',110,84,120,40.55,K);
+
+/* ---- K: thirds, with the keys ---- */
+const k=scene('K',K,M,'background:#0a0b0d'),kWins=['city','palms','peak'].map(n=>win(k,n,1100,1080,24)),kKeys=['D','F','G'].map((s,i)=>$(`<div class="t" style="left:0;top:0;width:620px;text-align:center;font-size:330px;font-weight:760;text-shadow:0 10px 90px rgba(0,0,0,.4)">${s}<div style="font-size:92px;font-weight:560;letter-spacing:.02em;line-height:1;margin-top:-4px">⌃⌥</div></div>`,k));
+say(k,'Or just press keys.',0,452,170,K-.02,42.02,'width:1920px;text-align:center');
+
+/* ---- M: a monitor on the desk, and P: the panel ---- */
+const m=scene('M',M,J,'background:#050608'),PS=1.5,photo=$('<div class="a" style="left:0;top:0;width:2560px;height:1706px;transform-origin:0 0"><img src="clips/desk.jpg" style="width:2560px;height:1706px"></div>',m);
+const MON=[[1057.3,249.5],[2541.5,300.2],[2512.6,1135],[1051.6,1154]].map(q=>q.map(v=>v*.8)),BOOK=[[1458,1193],[2160,1177],[2308,1547],[1566,1585]].map(q=>q.map(v=>v*.8));
+const mBook=$('<div class="a" style="left:0;top:0;width:960px;height:600px;transform-origin:0 0;overflow:hidden"></div>',m),mBookPic=pic('valley',960,600,mBook,'filter:brightness(.62) saturate(1.1)');
+const SW=1600,SH=904,mScreen=$(`<div class="a" style="left:0;top:0;width:${SW}px;height:${SH}px;transform-origin:0 0;overflow:hidden;background:#000"></div>`,m),mReef=pic('reef',2560,1446,mScreen,`width:${SW}px;height:${SH}px`);
+const mBar=bar(mScreen,SW,.74),slot=mBar.querySelector('.slot');
+const mDark=$('<div class="full" style="background:#000"></div>',mScreen),mGlow=$('<div class="full" style="background:radial-gradient(ellipse 60% 62% at 59% 38%,rgba(70,170,220,.62),rgba(40,120,190,0));mix-blend-mode:screen"></div>',m),mShade=shade(m,'linear-gradient(0deg,rgba(0,0,0,.72),rgba(0,0,0,0) 44%)');
+say(m,'External monitors, too.',110,900,120,M+.25,48.1);const mRail=rail(m,'l','sun.max.fill','Left edge');
+const PW=320,PH=511,pPanel=$(`<div class="a sq" style="--r:26px;left:0;top:0;width:${PW}px;height:${PH}px;overflow:hidden;background:rgba(248,249,251,.9);-webkit-backdrop-filter:blur(36px) saturate(1.3);backdrop-filter:blur(36px) saturate(1.3);box-shadow:0 0 0 .5px rgba(0,0,0,.2),0 24px 60px rgba(0,0,0,.42)"><img src="live/panel-main.webp" class="a" style="width:100%"><img src="live/panel-editor.webp" class="a" style="width:100%"><div class="full" style="background:#f8f9fa"><img src="live/panel-settings.webp" class="a" style="left:0;top:0;width:100%"><div class="a" style="left:0;top:0;right:0;height:50px;overflow:hidden"><img src="live/panel-settings.webp" class="a" style="left:0;top:0;width:100%"></div></div></div>`,mScreen);
+const pLine=$('<div class="full" style="background:linear-gradient(90deg,rgba(0,14,26,.78),rgba(0,14,26,.4) 46%,rgba(0,14,26,0) 66%)"></div>',m);
+say(m,'Make it yours.',110,120,150,49.5,J);
+const LIST=['Four corners, eleven actions','Haptics you can feel','Sensitivity and edge width','Swap any edge','Two fingers, quarter steps','Magic Mouse'];
+LIST.forEach((s,i)=>say(m,s,116,356+i*92,62,49.95+i*.34,J,'font-weight:560;letter-spacing:-.035em'));
+
+/* ---- J: the film becomes the icon ---- */
+const j=scene('J',J,LENGTH+1,'background:#f4f5f7'),jBox=$('<div class="a" style="left:0;top:0;overflow:hidden"></div>',j),jWave=pic('wave',1920,1080,jBox),jShade=$('<div class="full" style="background:linear-gradient(rgba(2,18,32,.55),rgba(2,18,32,.22))"></div>',jBox);
+const jRims=['l','t','r','b'].map((s,i)=>{const v=s==='l'||s==='r';return $(`<div class="a" style="${v?`${s==='l'?'left':'right'}:${IN}px;top:160px;width:${T}px;height:760px`:`${s==='t'?'top':'bottom'}:${IN}px;left:210px;height:${T}px;width:1500px`};border-radius:99px;background:#fff;box-shadow:0 0 60px 8px rgba(255,255,255,.4)"></div>`,jBox)});
+say(jBox,'Control your Mac',0,356,190,J+.15,54.1,'width:1920px;text-align:center');say(jBox,'from the edge.',0,540,190,J+.35,54.14,'width:1920px;text-align:center');
+const jIcon=$('<div class="a" style="left:0;top:0;width:420px;height:420px;transform-origin:50% 50%"><img src="../icon.png" style="width:100%"></div>',j);
+say(j,'GlassEdge',0,664,150,55.0,LENGTH+1,'width:1920px;text-align:center;color:#17181a');say(j,'The menu bar app for your trackpad.',0,832,48,55.35,LENGTH+1,'width:1920px;text-align:center;color:#5b5e64;font-weight:480;letter-spacing:-.03em');
+
+/* ---- the icon in the menu bar: a corner that turns into the right edge while the panel is open ---- */
+const glyph=$('<svg class="full" viewBox="0 0 20 20" fill="none"><rect x="1.250" y="3.250" width="17.500" height="13.500" rx="3.600" stroke="#fff" stroke-width="1.500"/><rect x="11.500" y="5.500" width="5" height="4" rx="1.700" fill="#fff"/></svg>',slot),lamp=$('<div class="a sq" style="--r:5px;inset:-4px -7px;background:rgba(255,255,255,.3)"></div>',slot);slot.prepend(lamp);
+const pointer=$('<svg class="a" style="left:0;top:0;transform-origin:0 0;filter:drop-shadow(0 1px 1.500px rgba(0,0,0,.4))" width="13" height="19" viewBox="0 0 13 19"><path d="M1 1v14.200l3.300-3.100 2.200 5.100 2.500-1.100-2.200-5h4.700z" fill="#000" stroke="#fff" stroke-width="1.100" stroke-linejoin="round"/></svg>',mScreen);
+
+/* ---- draw ---- */
+const place=(e,x,y,w,h)=>S(e,{transform:`translate(${x}px,${y}px)`,width:w+'px',height:h+'px'});
+function render(t){
+ for(const v of views)v.live=false;for(const n in scenes){const s=scenes[n];s.on=t>=s.a&&t<s.b;s.e.style.display=s.on?'':'none'}speak(t);
+ if(scenes.A.on){const n=20+step(t,A),H=mul(TRACK[Math.min(263,n)],plane(1000,625,PAD)),p=hand(t,...cue.key);run(aKeys,n);run(aLit,n);
+  S(padPlane,{transform:css(H)});S(aKeys.e,{opacity:clamp(t/.35)});
+  const calm=glide(t,2.75,.8);['l','t','r','b'].forEach((k,i)=>{const q=glide(t,cue.rim[i],.95),v=k==='l'||k==='r',flip=k==='l'||k==='b';
+   let cut=v?(flip?[1-q,0]:[0,1-q]):(flip?[0,1-q]:[0,1-q]),o=k==='t'?1:1-calm;const x=rims[k];
+   if(k==='t'){const lvl=.05+.9*p,now=1-(1-q)*1,e2=t<2.75?now:mix(1,lvl,calm);cut=[0,1-e2]}
+   S(x,{display:q>0&&o>.002?'':'none',opacity:o*clamp(q*4),maskImage:cut[0]||cut[1]?`linear-gradient(${v?(cut[0]?'0deg':'180deg'):'90deg'},#000 ${(1-cut[0]-cut[1])*1.06*100-6}%,transparent ${(1-cut[0]-cut[1])*106}%)`:'none'})});
+  const fx=14+972*(.05+.9*p),on=fade(t,3.05,cue.key[1]+.55,.22);S(aFinger,{opacity:on,transform:`translate(${fx}px,21px) scale(${mix(1.5,1,on)})`});
+  const X=mix(-520,1900,p),P=at(H,X,-20),Q=at(H,X,-380),d=Math.hypot(Q[0]-P[0],Q[1]-P[1]);let ux=-(Q[1]-P[1])/d,uy=(Q[0]-P[0])/d;const R=at(H,X+60,-20);if(ux*(R[0]-P[0])+uy*(R[1]-P[1])<0){ux=-ux;uy=-uy}
+  aLit.edge=[P[0],P[1],ux,uy,clamp(p*6)*mix(.62,1,p)]}
+ if(scenes.B.on){const p=.1+.9*hand(t,...cue.vol),n=68+step(t,B),z=1.03+.09*clamp((t-B)/4.2),q=clamp((p-.45)/.55)**2*(1-.4*clamp((t-9.9)/.9)),w=t*2*Math.PI;run(bWave,n);
+  S(bWave.e,{transform:`translate(${(Math.sin(w*9.1)+Math.sin(w*13.7))*3.2*q}px,${(Math.cos(w*10.3)+Math.sin(w*16.1))*2.8*q}px) scale(${z})`});
+  const inn=spring(t,B+.15,.6),k=mix(.19,1,p**1.25);S(bWord,{transform:`scale(${k*mix(.94,1,inn)})`,opacity:clamp((t-B-.12)/.25),fontWeight:Math.round(mix(420,820,p))});
+  bRail(p,spring(t,B+.3,.5),clamp((t-7.2)/.18)*(1-clamp((t-10.2)/.2)))}
+ if(scenes.C.on){const p=hand(t,...cue.bri),n=step(t,C),lvl=mix(.96,.14,p),br=mix(1.55,.2,p**.72);run(cCat,n);S(cCat.e,{filter:`brightness(${br}) contrast(${mix(.9,1.04,p)}) saturate(${mix(.82,.9,p)})`,transform:`scale(${1.02+.03*clamp((t-C)/3.8)})`});
+  cRail.e.style.filter=p<.5?`brightness(${mix(.1,1,clamp((p-.12)*3.4))})`:'none';cRail(lvl,spring(t,C+.25,.5),clamp((t-11.75)/.18)*(1-clamp((t-13.85)/.2)))}
+ if(scenes.E.on){const [n1,n2]=cue.next,x=t<n1?0:t<n2?1:2;let n;
+  if(!x){const s=hand(t,...cue.seek);n=t<cue.pause?28+step(t,E):t<cue.play?28+step(cue.pause,E):28+step(cue.pause,E)+step(Math.min(t,cue.seek[0]),cue.play)+Math.round(105*s)+(t>cue.seek[1]?step(t,cue.seek[1]):0);run(eMan,n)}
+  else run(eBlack,x===1?118+step(t,n1):214+step(t,n2));
+  eMan.e.style.display=eShade.style.display=x?'none':'';eBlack.e.style.display=eColour.style.display=x?'':'none';eColour.style.background=x===1?'#ff4d97':VIOLET;
+  const hold=fade(t,cue.pause,cue.play,.1);S(eMan.e,{transform:`scale(${1.04-.03*glide(t,cue.pause,.5)*(1-glide(t,cue.play,.5))})`,filter:hold?`saturate(${1-.55*hold}) brightness(${1-.2*hold})`:'none'});
+  eNext.forEach((e,i)=>{const on=x===i+1,s=t-cue.next[i];S(e,{display:on?'':'none',opacity:i?1-clamp((t-22.86)/.12):1,transform:`translateX(${(1-glide(s,0,.7))*420-26*s}px)`})});
+  if(x)S(eBlack.e,{transform:`scale(${1.02+.04*(t-cue.next[x-1])})`});
+  // Below, the song moves on. It is 3:04 long.
+  const secs=x?(t-cue.next[x-1])+1:x===0?(t<cue.pause?41+(t-E):t<cue.play?41+cue.pause-E:43+(t-cue.play)+66*hand(t,...cue.seek)):0,time=s=>`${Math.floor(s/60)}:${String(Math.floor(s%60)).padStart(2,'0')}`,dn=fade(t,cue.seek[0]-.25,cue.seek[1]+.1,.15);eRail(clamp(secs/184),spring(t,E+.25,.5)*(1-clamp((t-F+.1)/.15)),dn,time(secs));
+  let o=0,tx=960;for(const [at,x] of [[cue.pause,960],[cue.play,960],[n1,1590],[n2,1590]]){const v=clamp((t-at+.07)/.07)*(1-clamp((t-at-.04)/.5));if(v>o){o=v;tx=x}}S(eTap,{opacity:o,transform:`translate(${tx}px,1024px) scale(${.75+.25*o})`});
+  eSign.forEach((e,i)=>{const at=i?cue.play:cue.pause,q=spring(t,at,.3),out=clamp((t-at-(i?.32:.72))/.25);S(e,{display:t>=at&&out<1?'':'none',opacity:clamp((t-at)/.08)*(1-out),transform:`scale(${mix(.8,1,q)*(1+.12*out)})`})});
+  eCorner(t,cue.tap[0]);
+  // The double-tap takes everything back one step: the film is only one of many windows.
+  e.style.display=t<F?'':'none'}
+ if(scenes.F.on){const mc=t<25.1;fWall.e.style.display=mc?'':'none';
+  if(mc){run(fWall,step(t,F));const grow=glide(t,24.55,.8);GRID.forEach(([n,x,y,w,h],i)=>{const o=fWins[i];let q=glide(t,F+(i===1?0:.02+.03*i),.75),X=x,Y=y,W=w,HH=h,al=1,kk=1;
+    if(i===1){X=mix(0,x,q);Y=mix(0,y,q);W=mix(1920,w,q);HH=mix(1080,h,q)}else{const dx=x+w/2-960,dy=y+h/2-560;X+=dx*.55*(1-q);Y+=dy*.55*(1-q);kk=mix(1.25,1,q);al=clamp((t-F-.03*i)/.16)}
+    if(i===4&&grow>0){X=mix(X,0,grow);Y=mix(Y,0,grow);W=mix(W,1920,grow);HH=mix(HH,1080,grow);kk=1}else if(grow>0)al*=1-clamp((t-24.7)/.2);
+    o.e.style.zIndex=i===4?3:i===1?2:1;o.put(X,Y,W,HH,{k:kk,o:al});if(al>0)run(o.v,n==='black'?214+step(t,cue.next[1]):n==='wave'?120+step(t,F):n==='camels'?step(t,F):30+step(t,F));
+    o.e.lastElementChild.style.opacity=(i===1?q:1)*(i===4?1-grow:1);if(i===4)o.e.style.boxShadow=grow>.98?'none':'';if(i===1||i===4){const r=i===1?q:1-grow;o.e.style.setProperty('--r',16*r+'px')}})}
+  else fWins.forEach(o=>o.e.style.display='none');
+  fMain.style.display=mc?'none':'';if(!mc){const s=t<26.95?0:t<28.85?1:2,V=[fCam,fCrowd,fPeak];V.forEach((v,i)=>v.e.style.display=i===s?'':'none');run(V[s],s===0?step(t,F):s===1?step(t,26.95):34+step(t,28.85));
+   const shot=cue.tap[1][1]+.06,q=glide(t,shot+.12,.8),gone=glide(t,26.55,.7),w=mix(1,.2,q);fShot.style.display=s===0&&t>=shot&&t<26.95?'':'none';if(s===0&&t>=shot)run(fStill,step(shot,F));S(fShot,{transform:`translate(${mix(0,1920-384-64,q)+520*gone}px,${mix(0,1080-216-64,q)}px) scale(${w})`,boxShadow:`0 0 0 ${14*q}px #fff,0 60px 160px rgba(0,0,0,${.6*q})`});fShot.style.setProperty('--r',26*q+'px');
+   S(fFlash,{opacity:s===0?fade(t,shot-.02,shot+.03,.05)+(t>shot?(1-clamp((t-shot)/.38))*.9:0):0,display:s===0&&t>shot-.1&&t<shot+.5?'':'none'});
+   S(fCrowd.e,{transform:`scale(${1.03+.05*(t-26.95)/2})`});
+   const lock=cue.tap[3][1]+.05,l=glide(t,lock,.7);fLock.style.display=t>=lock?'':'none';S(fLock,{opacity:clamp((t-lock)/.18)});S(fLock.children[2],{transform:`scale(${mix(.92,1,l)})`});S(fPeak.e,{transform:`scale(${1.12-.08*l})`})}}
+ [['bl',1],['tr',2],['br',3]].forEach(([k,i])=>scenes.F.on&&fCorner[k](t,cue.tap[i]));fCorner.tl(t>=F?t:-9,cue.tap[0]);
+ if(scenes.G.on){run(gWall,step(t,G));const L=12,R=1908,TOP=BAR+12,BOT=1068,mid=960,m1=glide(t,cue.win[0][0]+.2,.7),m2=glide(t,cue.win[1][0]+.2,.7),[d0,d1,d2,d3]=cue.drag,seam=mid-330*hand(t,d0,d1)+620*hand(t,d2,d3);
+  const wayA=way(t,[390,190,1140,690],[[cue.win[0][0]+.2,[0,0,1920,1080],.75],[cue.win[1][0]+.2,[L,TOP,mid-L-6,BOT-TOP],.75]],.75);if(t>=d0-.1)wayA[2]=seam-L-6;gA.put(...wayA);run(gA.v,step(t,G));
+  gA.e.style.setProperty('--r',mix(18,mix(0,18,m2),m1)+'px');
+  const inB=spring(t,33,.5),hh=(BOT-TOP-12)/2,wayB=way(t,[1040,330,760,470],[[cue.win[2][0]+.2,[mid+6,TOP,R-mid-6,hh],.7],[cue.win[3][0]+.2,[mid+6,TOP,R-mid-6,BOT-TOP],.7]],.7);if(t>=d0-.1){wayB[0]=seam+6;wayB[2]=R-seam-6}gB.put(...wayB,{o:clamp((t-33)/.12),k:mix(.95,1,inB)});if(t>=33)run(gB.v,step(t,33));
+  const box=i=>i===0||i===1?wayA:i<4?wayB:null;gTags.forEach((o,i)=>{const yes=t>=o.a&&t<o.b;o.e.style.display=yes?'':'none';if(!yes)return;const r=box(i)??[0,TOP,1920,BOT-TOP],p=spring(t,o.a,.45);S(o.e,{transform:`translate(${r[0]+r[2]/2}px,${r[1]+r[3]/2}px) translate(-50%,-50%) scale(${mix(.94,1,p)})`,opacity:clamp((t-o.a)/.15)*(1-clamp((t-o.b+.15)/.15))})});
+  const ws=cue.win;gPair(t,[[ws[0],960,860,0,-330],[ws[1],1130,800,-380,0],[ws[2],1300,900,230,-230],[ws[3],1240,640,380,0]]);
+  const gr=fade(t,d0-.3,d3+.1,.15);S(gGrip,{opacity:gr,display:gr>0?'':'none',transform:`translate(${seam}px,${(TOP+BOT)/2+190}px) scale(${mix(1.3,1,gr)})`})}
+ if(scenes.H.on){run(hWall,step(t,H));const [u,s,d]=cue.dock,o1=glide(t,u[0]+.2,.8),o2=glide(t,s[0]+.2,.7),o3=glide(t,d[0]+.18,.6);
+  S(hWall.e,{transform:'scale(1.03)',filter:`brightness(${1.12-.36*o1*(1-o3)}) saturate(1.25)`});hFan.forEach((w,i)=>{const p=glide(t,u[0]+.2+.05*i,.8)*(1-o3),x0=120+i*580,y=286,front=i===0?1-o2:i===1?o2:0,k=mix(.94,1.04,front),W=540,HH=340;w.put(mix(APP[0]-W/2,x0,p),mix(APP[1]-HH/2,y,p),W,HH,{k:mix(.12,k,p),o:clamp(p*5)});w.e.style.zIndex=front>.5?2:1;w.e.style.filter=`brightness(${mix(.62,1.06,front)})`;w.e.style.boxShadow=`0 0 0 ${6*front}px rgba(255,255,255,.95),0 40px 90px rgba(0,0,0,.45)`;if(p>0)run(w.v,40+step(t,38.4))});
+  hDock.style.zIndex=5;const lift=spring(t,H+.3,.4)*(1-clamp((t-41)/.2)),im=hDock.querySelectorAll('img')[5];S(im,{transform:`scale(${1+.2*lift})`,transformOrigin:'50% 100%'});
+  hPair(t,[[u,APP[0],APP[1]+10,0,-250],[s,APP[0]-110,APP[1],260,0],[d,APP[0],APP[1]-230,0,240]])}
+ if(scenes.K.on){const W=616,gap=18;kWins.forEach((w,i)=>{const at=cue.third[i],p=glide(t,at,.6),x=gap+i*(W+gap);w.put(x,mix(1100,gap,p),W,1080-2*gap,{o:t>=at?1:0});if(t>=at)run(w.v,(i===2?30:40)+step(t,at));const q=spring(t,at+.05,.45);S(kKeys[i],{display:t>=at?'':'none',opacity:clamp((t-at-.05)/.12),transform:`translate(${x-2}px,${330+(1-q)*120}px) scale(${mix(1.14,1,spring(t,at+.12,.35))})`})})}
+ if(scenes.M.on){const far=clamp((t-M)/4),base=mix(.8,.86,far),z=glide(t,cue.zoom,1.55),cx=mix(1330,1400,far),cy=mix(775,730,far),cam=[base,0,960-cx*base,0,base,540-cy*base,0,0,1];
+  const from=MON.map(q=>at(cam,...q)),kk=1.9,ox=SW-1920/kk,to=[[-ox*kk,-4],[(SW-ox)*kk+9,-4],[(SW-ox)*kk+9,SH*kk+9],[-ox*kk,SH*kk+9]],now=fly(from,to,z),C=mul(plane(1,1,now),mul(inv(plane(1,1,from)),cam));
+  S(photo,{transform:css(C)});S(mBook,{transform:css(mul(C,plane(960,600,BOOK)))});S(mScreen,{transform:css(plane(SW,SH,now))});run(mReef,step(t,M));run(mBookPic,step(Math.min(t,50),M));
+  photo.style.display=mBook.style.display=z>.995?'none':'';
+  const lvl=mix(.16,1,hand(t,...cue.mon));S(mDark,{opacity:(1-lvl)*.88});S(mGlow,{opacity:lvl*.9*(1-z)});S(mShade,{opacity:1-z});mRail(lvl,spring(t,M+.5,.5)*(1-clamp((t-48)/.2)),clamp((t-45.3)/.18)*(1-clamp((t-47.5)/.2)));
+  // The panel grows out of its icon.
+  const sr=SW-20*.74-(1-0)*0,ico=[slot.offsetLeft+slot.offsetWidth/2,slot.offsetTop+slot.offsetHeight/2],o=spring(t,cue.open,.42),x=Math.min(ico[0]-PW/2,SW-PW-14),y=BAR*.74+8;lamp.style.opacity=clamp((t-cue.open)/.1);
+  const e2=glyph.children[1],f2=spring(t,cue.open,.35);e2.setAttribute('height',mix(4,9,f2));e2.setAttribute('width',mix(5,3.2,f2));e2.setAttribute('x',mix(11.5,13.3,f2));
+  S(pPanel,{display:t>=cue.open?'':'none',transformOrigin:`${ico[0]-x}px -8px`,transform:`translate(${x}px,${y}px) scale(${mix(.5,1,o)})`,opacity:clamp((t-cue.open)/.14),filter:o<.97?`blur(${(1-o)*8}px)`:'none'});
+  const ed=clamp((t-cue.corners)/.18),st=glide(t,cue.settings,.6);pPanel.children[1].style.opacity=ed;pPanel.children[0].style.opacity=1-ed;S(pPanel.children[2],{transform:`translateX(${(1-st)*PW}px)`,display:st>0?'':'none'});pPanel.children[2].children[0].style.transform=`translateY(${-430*hand(t,51.55,52.9)}px)`;
+  const hot=way(t,[SW-420,300],[[cue.zoom+.35,ico,.95],[cue.open+.25,[x+.75*PW,y+375],.85],[cue.corners+.2,[x+30,y+489],.8],[cue.settings+.15,[x+190,y+330],.8]],1);let ps=1.15;for(const c of [cue.open,cue.corners,cue.settings])ps*=1-.14*fade(t,c-.09,c+.03,.06);S(pointer,{transform:`translate(${hot[0]}px,${hot[1]}px) scale(${ps})`,opacity:clamp((t-48.6)/.2)});
+  S(pLine,{opacity:glide(t,48.95,.9)})}
+ if(scenes.J.on){run(jWave,96+step(t,J));const s=glide(t,cue.frame,.92),SZ=344,w=mix(1920,SZ,s),h=mix(1080,SZ,s),x=960-w/2,y=mix(0,410-SZ/2,s),r=77*s,turn=clamp((t-54.98)/.2);
+  S(jBox,{width:w+'px',height:h+'px',transform:`translate(${x}px,${y}px)`,borderRadius:r*1.528665+'px',cornerShape:'superellipse(1.7)',boxShadow:s>0?`0 ${40*s}px ${90*s}px rgba(20,40,60,${.3*s})`:'none',opacity:1-clamp((t-55.12)/.12)});
+  S(jWave.e,{left:'50%',top:'50%',transform:`translate(-50%,-50%) scale(${mix(1.04,SZ/1080*1.06,s)})`});S(jShade,{opacity:1-s});
+  jRims.forEach((e,i)=>{const p=glide(t,J+.75+.12*i,.8),v=i===0||i===2;S(e,{opacity:clamp(p*3)*(1-clamp((t-cue.frame+.1)/.25)),...(v?{top:160+(760-T)*(1-p)+'px',height:T+(760-T)*p+'px'}:{width:T+(1500-T)*p+'px'})})});
+  const p=spring(t,54.95,.5);S(jIcon,{display:turn>0?'':'none',opacity:turn,transform:`translate(750px,200px) scale(${mix(.94,1,p)})`})}
+}
+const photograph=async t=>{render(t);await expose();close()};
+/* ---- play, or wait for the camera ---- */
+const ready=Promise.all([document.fonts.load('680 40px Int'),...[...document.images].map(i=>i.decode())]);
+const q=new URLSearchParams(location.search);
+ready.then(async()=>{if(q.has('film'))return;const fit=()=>film.style.transform=`scale(${Math.min(innerWidth/1920,innerHeight/1080)})`;fit();onresize=fit;
+ if(q.has('t'))return photograph(+q.get('t'));const start=performance.now();for(;;){await photograph((performance.now()-start)/1000%LENGTH);await new Promise(requestAnimationFrame)}});
+</script></body>

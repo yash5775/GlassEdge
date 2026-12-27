@@ -9,6 +9,7 @@ final class PanelController: NSObject, NSWindowDelegate {
     var onChange: ((_ isOpen: Bool) -> Void)?
 
     private let panel = Panel()
+    private let motion: PanelMotion
     private let navigation = PanelNavigation()
     private let content: NSHostingController<PanelView>
     private var clickMonitor: Any?
@@ -16,6 +17,7 @@ final class PanelController: NSObject, NSWindowDelegate {
 
     init(model: AppModel) {
         content = NSHostingController(rootView: PanelView(model: model, navigation: navigation))
+        motion = PanelMotion(panel: panel)
         super.init()
         navigation.onHeightChange = { [weak self] in self?.fit(to: $0) }
         // The window decides about its size itself, so that its top edge stays in place.
@@ -27,7 +29,8 @@ final class PanelController: NSObject, NSWindowDelegate {
         DispatchQueue.main.async { [content] in content.view.layoutSubtreeIfNeeded() }
     }
 
-    var isOpen: Bool { panel.isVisible }
+    /// The panel is still on screen for a moment after it was closed.
+    private(set) var isOpen = false
 
     /// `nil` follows the Mac's own appearance.
     var appearance: NSAppearance? {
@@ -52,8 +55,9 @@ final class PanelController: NSObject, NSWindowDelegate {
         let x = min(max(icon.midX - PanelView.width / 2, area.minX), area.maxX - PanelView.width)
         let height = content.sizeThatFits(in: NSSize(width: PanelView.width, height: 0)).height
         panel.setFrame(NSRect(x: x, y: top - height, width: PanelView.width, height: height), display: true)
-        panel.animationBehavior = .none
-        panel.makeKeyAndOrderFront(nil)
+        isOpen = true
+        panel.ignoresMouseEvents = false
+        motion.open(from: NSPoint(x: icon.midX, y: icon.midY))
 
         // The panel notices by itself when another window becomes active. Clicks on the menu bar and the
         // Dock don't do that.
@@ -65,11 +69,11 @@ final class PanelController: NSObject, NSWindowDelegate {
 
     func close() {
         guard isOpen else { return }
+        isOpen = false
         clickMonitor.map(NSEvent.removeMonitor)
         clickMonitor = nil
-        // Opens at once, but fades out, like a menu.
-        panel.animationBehavior = .utilityWindow
-        panel.orderOut(nil)
+        panel.ignoresMouseEvents = true
+        motion.close()
         onChange?(false)
     }
 
@@ -106,6 +110,8 @@ private final class Panel: NSPanel {
         hasShadow = true
         isReleasedWhenClosed = false
         hidesOnDeactivate = false
+        // PanelMotion animates it instead.
+        animationBehavior = .none
     }
 
     override var canBecomeKey: Bool { true }

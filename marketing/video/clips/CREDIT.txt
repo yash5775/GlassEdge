@@ -1,0 +1,31 @@
+The filmed scenes and the photo in the film
+
+Pexels License (https://www.pexels.com/license/): free to use in films and adverts, also
+commercial ones, without naming anyone. The clips themselves may not be sold or passed on
+unchanged, and nobody in them may seem to recommend the app.
+
+  wave      https://www.pexels.com/video/18680290/   Eclipse Chasers
+  crowd     https://www.pexels.com/video/31540263/   Milan Kiro
+  train     https://www.pexels.com/video/8290926/    SwissHumanity Stories
+  reef      https://www.pexels.com/video/3765078/    Magda Ehlers
+  surfer    https://www.pexels.com/video/2873484/    Evgenia Kirpichnikova
+  valley    https://www.pexels.com/video/34629123/   Oskar Gross
+  desk.jpg  https://www.pexels.com/photo/apple-macbook-with-additional-screen-on-desk-17204164/
+
+Mixkit Stock Video Free License (https://mixkit.co/license/): free to use in films and adverts,
+also commercial ones, without naming Mixkit. The numbers are Mixkit's.
+
+  keys      246     a laptop's keyboard and trackpad
+  cat       4102
+  orange    51765   the dancer in orange
+  black     51757   the dancer as a silhouette
+  camels    4285
+  peak      4281    the Matterhorn
+  aurora    4038
+  palms     2168
+  city      49846
+
+keyslit.mp4 and keys.js were made from "keys": the light behind the keys, and where the trackpad
+is in every frame. .gitignore keeps the clips out of the repository, so they are only on this Mac.
+To get them again, download them from the pages above and cut them to the lengths in film.html (LAST).
+The Dock's icons in dock/ belong to Apple.

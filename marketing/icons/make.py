@@ -1,6 +1,6 @@
 """Draws every icon option as an Icon Composer file and renders it with Apple's ictool, so the glass is real.
 Usage: python3 make.py <folder for the pictures> [pixels]"""
-import json, os, subprocess, sys
+import json, math, os, subprocess, sys
 from concurrent.futures import ThreadPoolExecutor
 HERE = os.path.dirname(os.path.abspath(__file__))
 XCODE = subprocess.run(['xcode-select', '-p'], capture_output=True, text=True).stdout.strip()
@@ -22,6 +22,25 @@ def box(x, y, w, h, r):
     d = bend(x + w, y, r, 'RD') + bend(x + w, y + h, r, 'DL') + bend(x, y + h, r, 'LU') + bend(x, y, r, 'UR')
     return 'M' + d[1:] + 'Z'
 
+def follow(x, y, r, inset=0, back=False, ease=15, parts=16):
+    """Around the top right corner at x, y like bend, but every inset runs exactly parallel to the others.
+    The turn tightens over the first `ease` degrees to the radius r, and loosens over the last ones. back draws it from the right side to the top."""
+    a = math.radians(ease); ramp = 2 * a * r; hold = (math.pi / 2 - 2 * a) * r; length = 2 * ramp + hold; n = parts * 250
+    def heading(s):
+        if s < ramp: return s * s / (2 * ramp * r)
+        return a + (s - ramp) / r if s < ramp + hold else math.pi / 2 - (length - s) ** 2 / (2 * ramp * r)
+    line, u, v = [(0, 0, 0)], 0, 0
+    for i in range(n):
+        h = heading((i + .5) * length / n); u += math.cos(h) * length / n; v += math.sin(h) * length / n
+        line.append((u, v, heading((i + 1) * length / n)))
+    at = [(x - u + px - math.sin(h) * inset, y + py + math.cos(h) * inset, h) for px, py, h in line[::n // parts]]
+    if back: at.reverse()
+    d = f'L{at[0][0]:.3f} {at[0][1]:.3f}'
+    for (ax, ay, ah), (bx, by, bh) in zip(at, at[1:]):
+        k = math.hypot(bx - ax, by - ay) / (3 * math.cos((bh - ah) / 4) ** 2) * (-1 if back else 1)
+        d += f'C{ax + math.cos(ah) * k:.3f} {ay + math.sin(ah) * k:.3f} {bx - math.cos(bh) * k:.3f} {by - math.sin(bh) * k:.3f} {bx:.3f} {by:.3f}'
+    return d
+
 def path(d): return f'<path d="{d}" {{f}}/>'
 
 # Each layer: its shape, how see-through it is, and whether it is glass. The first one lies on top.
@@ -30,8 +49,9 @@ ICONS = {
              (path('M-80 200' + bend(640, 200, 190, 'RD') + 'V1104H-80Z'), .45, 1)],
     'frame': [('<rect x="736" y="306" width="150" height="412" rx="75" {f}/>', 1, 0),
               ('<g {f}><rect x="138" y="306" width="150" height="412" rx="75"/><rect x="306" y="138" width="412" height="150" rx="75"/><rect x="306" y="736" width="412" height="150" rx="75"/></g>', .5, 1)],
-    'corner': [(path('M300 186' + bend(838, 186, 198, 'RD') + 'V724A66 66 0 0 1 706 724' + bend(706, 318, 66, 'UL') + 'H300A66 66 0 0 1 300 186Z'), 1, 0),
-               (path('M-80 390' + bend(634, 390, 140, 'RD') + 'V1104H-80Z'), .45, 1)],
+    # The band is 104 wide and the pane keeps 72 from it, around the corner too.
+    'corner': [(path('M286 186' + follow(838, 186, 270) + 'V738A52 52 0 0 1 734 738' + follow(838, 186, 270, 104, back=True) + 'H286A52 52 0 0 1 286 186Z'), 1, 0),
+               (path('M-80 362' + follow(838, 186, 270, 176) + 'V1104H-80Z'), .45, 1)],
     'panes': [(path(box(-120, 376, 768, 768, 176)), .62, 1),
               (path(box(376, -120, 768, 768, 176)), .9, 1)],
     'ripple': [('<circle cx="800" cy="224" r="150" {f}/>', 1, 0),

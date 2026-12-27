@@ -1,0 +1,53 @@
+The recorded sounds in the film, from https://mixkit.co/free-sound-effects/
+
+Mixkit Sound Effects Free License (https://mixkit.co/license/): free to use in films and
+adverts, also commercial ones, without naming Mixkit. The recordings themselves may not be
+passed on or sold, so .gitignore keeps them out of the repository.
+
+   96  Big wild cat long purr
+  163  Slow sweeping swoosh
+  167  Long sweeping air swoosh
+  462  Huge crowd cheering
+  788  Big cinematic impact
+  870  Sparkling fairy glow
+  871  Fairy magic sparkle
+ 1091  Tape rewind transition
+ 1113  Mouse click close
+ 1120  Modern click box check
+ 1124  Plastic bubble click
+ 1125  Typewriter soft click
+ 1194  Rough sea waves loop
+ 1195  Close sea waves loop
+ 1206  Sea coast breaking waves
+ 1433  Camera lens shutter
+ 1461  Short wind swoosh
+ 1464  Quick swoosh accent
+ 1468  Cinematic transition wind swoosh
+ 1530  Paper slide
+ 1908  Cupboard soft sliding door
+ 2354  Message pop alert
+ 2541  Single key press in a laptop
+ 2542  Hard single key press in a laptop
+ 2568  Cool interface click tone
+ 2582  Quick switch click
+ 2585  On or off light switch tap
+ 2586  Magical light sweep
+ 2605  Quick air woosh
+ 2607  Fast air woosh
+ 2627  Fast swipe zoom
+ 2849  Shut and lock
+ 2857  Gear fast lock tap
+ 3005  Explainer video pops whoosh light pop
+ 3022  Stadium joy shouting crowd
+ 3096  Tape switch
+
+
+The three songs in the scene with the dancers, from https://mixkit.co/free-stock-music/
+
+Mixkit Stock Music Free License (https://mixkit.co/license/#musicFree): free on websites, YouTube,
+social media, in podcasts and in online adverts. NOT allowed on television or radio, in video games,
+or on CDs and DVDs. For those, take another song: the m-files in sound.py are all that has to change.
+
+ m872  Gimme that Groove!, Michael Ramir C.
+ m130  Tech House vibes, Alejandro Magaña (A. M.)
+ m738  Hip Hop 02, Lily J

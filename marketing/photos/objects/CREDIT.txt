@@ -1,0 +1,3 @@
+3D objects by Vijay Verma, 3dicons.co, public domain (CC0): https://creativecommons.org/publicdomain/zero/1.0/
+Downloaded from Wikimedia Commons, for example https://commons.wikimedia.org/wiki/File:Headphone-dynamic-clay.png
+Changes: the white versions, cropped and made smaller. more.js gives them their colors.
