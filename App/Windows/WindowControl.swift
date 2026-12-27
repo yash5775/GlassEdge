@@ -3,13 +3,17 @@ import EdgeKit
 
 /// Carries out swipes on windows and window shortcuts.
 final class WindowControl {
-    private let mover = WindowMover()
+    /// Called when a swipe points at another place for a window.
+    var onTurn: (() -> Void)?
+
+    let mover = WindowMover()
     private let preview = TargetPreview()
 
     func handle(_ event: SwipeGestures.Event) {
         switch event {
         case .windowTurned(let window, let direction):
             showPreview(for: window, direction)
+            if direction != nil { onTurn?() }
         case .windowLifted(let window, let direction):
             preview.hide()
             switch direction {

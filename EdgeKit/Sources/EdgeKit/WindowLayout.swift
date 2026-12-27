@@ -76,6 +76,24 @@ public enum WindowLayout {
         return (isLeft ? .rightHalf : .leftHalf, next)
     }
 
+    /// The closest place to `frame` where all of it is inside `area`. Too big a window sticks out at the
+    /// right and the bottom.
+    public static func fit(_ frame: CGRect, in area: CGRect) -> CGPoint {
+        CGPoint(
+            x: max(min(frame.minX, area.maxX - frame.width), area.minX),
+            y: max(min(frame.minY, area.maxY - frame.height), area.minY)
+        )
+    }
+
+    /// Where a window goes when it gets its old size back in the middle of a drag. Its top stays where it
+    /// is, and the pointer stays over the same part of the title bar.
+    /// - Parameter grab: How far from its left side the window was grabbed.
+    public static func frame(restoring size: CGSize, of dragged: CGRect, grabbedAt grab: CGFloat) -> CGRect {
+        let share = min(max(grab / dragged.width, 0), 1)
+        let x = dragged.minX + grab - share * size.width
+        return CGRect(x: x.rounded(), y: dragged.minY, width: size.width, height: size.height)
+    }
+
     /// Whether two frames match, allowing for apps that round their window size.
     public static func isClose(_ a: CGRect, _ b: CGRect, tolerance: CGFloat = 12) -> Bool {
         abs(a.minX - b.minX) <= tolerance && abs(a.minY - b.minY) <= tolerance

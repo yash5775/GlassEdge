@@ -76,16 +76,35 @@ nonisolated struct AXElement: @unchecked Sendable {
 
     /// Moves and resizes a window in one go, also to another display.
     func setFrame(_ frame: CGRect) {
+        withoutSlowSteps {
+            // macOS keeps windows on their display while they move, so the size has to be set on both ends.
+            setSize(frame.size)
+            setPosition(frame.origin)
+            setSize(frame.size)
+        }
+    }
+
+    /// Changes the size of a window that is being dragged.
+    /// - Parameters:
+    ///   - fit: Where the window has room for its new size. macOS cuts off what would stick out of the
+    ///     display.
+    ///   - origin: Where the window goes after that. Asked for last, because the drag goes on meanwhile.
+    func setSize(_ size: CGSize, at fit: CGPoint, thenMoveTo origin: () -> CGPoint) {
+        withoutSlowSteps {
+            setPosition(fit)
+            setSize(size)
+            setPosition(origin())
+        }
+    }
+
+    private func withoutSlowSteps(_ change: () -> Void) {
         // Assistive tools can switch this on for an app, and its windows then move in slow steps.
         let app = pid.map(Self.application)
         let isEnhanced = app?.value("AXEnhancedUserInterface") as? Bool ?? false
         if isEnhanced { app?.set("AXEnhancedUserInterface", to: kCFBooleanFalse) }
         defer { if isEnhanced { app?.set("AXEnhancedUserInterface", to: kCFBooleanTrue) } }
 
-        // macOS keeps windows on their display while they move, so the size has to be set on both ends.
-        setSize(frame.size)
-        setPosition(frame.origin)
-        setSize(frame.size)
+        change()
     }
 
     /// Follows a neighbor that is being resized. Takes one step less than `setFrame`, in the order that

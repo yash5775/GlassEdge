@@ -128,6 +128,14 @@ struct SettingsView: View {
                 $model.settings.linkedResizing
             )
             toggle(
+                "Haptic feedback",
+                model.settings.haptics == .off
+                    ? "Haptics are off in the main view"
+                    : "The trackpad taps when a window finds a place, or gets its old size back",
+                Binding { model.settings.windowHaptics } set: { model.setWindowHaptics($0) }
+            )
+            .disabled(model.settings.haptics == .off)
+            toggle(
                 "Keyboard shortcuts", "With ⌃ and ⌥ held down", $model.settings.windowShortcuts,
                 legend: [
                     ("↑ ↓ ← →", "Half"), ("U I J K", "Quarter"), ("D F G", "Third"), ("E T", "Two thirds"),

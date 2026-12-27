@@ -47,6 +47,8 @@ struct Settings: Codable, Equatable {
     var dockSwipes = true
     var linkedResizing = true
     var windowShortcuts = false
+    /// Whether the trackpad ticks while a window moves, as strongly as `haptics` says.
+    var windowHaptics = true
 
     // General
     var usesMagicMouse = false

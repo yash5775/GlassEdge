@@ -12,7 +12,7 @@ Control your Mac from the edges of the trackpad. When you change the volume or b
 
 Each edge has its own on and off button in the panel. Edges can also take two fingers instead of one. Left and right can be swapped, and so can top and bottom, in **Settings › Edges**.
 
-It also arranges windows with two-finger swipes, keyboard shortcuts (⌃⌥ and a key), and by resizing two neighbouring windows together. Click the menu bar icon to see and change everything.
+It also arranges windows with two-finger swipes, keyboard shortcuts (⌃⌥ and a key), and by resizing two neighbouring windows together. A window you drag away from its place gets its old size back. Click the menu bar icon to see and change everything.
 
 ## Install
 

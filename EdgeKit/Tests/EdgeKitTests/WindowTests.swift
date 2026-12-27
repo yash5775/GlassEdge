@@ -51,6 +51,32 @@ struct WindowLayoutTests {
         let last = WindowLayout.destination(for: .leftHalf, current: frame(.leftHalf), area: area, others: [other], margin: 8)
         #expect(last.target == .leftHalf && last.area == area)
     }
+
+    @Test func `a dragged window gets its size back under the pointer`() {
+        // Pulled out of the top right corner, 20 points to the left and 10 down.
+        let dragged = frame(.topRight).offsetBy(dx: -20, dy: 10)
+        for share in [0.1, 0.5, 0.9] {
+            let grab = dragged.width * share
+            let restored = WindowLayout.frame(restoring: current.size, of: dragged, grabbedAt: grab)
+            #expect(restored.size == current.size && restored.minY == dragged.minY)
+            #expect(abs(restored.minX + current.width * share - (dragged.minX + grab)) <= 1)
+        }
+    }
+
+    @Test func `fitting moves a window only as far as it has to`() {
+        #expect(WindowLayout.fit(current, in: area) == current.origin)
+        #expect(WindowLayout.fit(current.offsetBy(dx: 600, dy: 300), in: area) == CGPoint(x: 670, y: 356))
+        #expect(WindowLayout.fit(CGRect(x: 90, y: 90, width: 2000, height: 2000), in: area) == area.origin)
+    }
+
+    @Test func `a window that gets smaller stays under the pointer`() {
+        let small = CGSize(width: 230, height: 320)
+        let filled = frame(.fill)
+        for grab in [0, 700, filled.width] {
+            let restored = WindowLayout.frame(restoring: small, of: filled, grabbedAt: grab)
+            #expect(restored.minX - 1 <= filled.minX + grab && filled.minX + grab <= restored.maxX + 1)
+        }
+    }
 }
 
 @Suite("Two-finger swipes")

@@ -56,7 +56,10 @@ final class AppModel: ObservableObject {
             levels: levels, nowPlaying: nowPlaying,
             corners: CornerActions(nowPlaying: nowPlaying, microphone: microphone)
         )
-        inputFilter = InputFilter(swipes: swipes) { [linkedResizing] in linkedResizing.mouseDown(at: $0) }
+        inputFilter = InputFilter(swipes: swipes) { [linkedResizing, mover = windows.mover] in
+            linkedResizing.mouseDown(at: $0)
+            mover.mouseDown(at: $0)
+        }
         shortcuts = WindowShortcuts { [windows] in windows.perform($0) }
     }
 
@@ -70,10 +73,12 @@ final class AppModel: ObservableObject {
         nowPlaying.observe()
         devices = DeviceWatcher { TouchInput.shared.reattach() }
         edges.onEvent = { [weak self] in self?.didHandle($0) }
+        windows.onTurn = { [weak self] in self?.tickForWindow() }
 
         Task { for await event in TouchInput.shared.events { edges.handle(event) } }
         Task { for await touches in TouchInput.shared.touches { touchMap.fingers.touches = touches } }
         Task { for await event in swipes.events { windows.handle(event) } }
+        Task { for await _ in windows.mover.restores { tickForWindow() } }
 
         NotificationCenter.default.addObserver(
             forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main
@@ -102,8 +107,8 @@ final class AppModel: ObservableObject {
         edges.pointer.setEnabled(isActive && settings.holdsPointer)
         // Looking at every click and scroll isn't free, so only do it when something needs it.
         let needsFilter = !settings.corners.isEmpty || settings.usesMediaEdge || settings.windowSwipes
-            || settings.dockSwipes || settings.linkedResizing || settings.usesMagicMouse
-            || settings.slidesWithTwoFingers
+            || settings.dockSwipes || settings.linkedResizing || settings.windowShortcuts
+            || settings.usesMagicMouse || settings.slidesWithTwoFingers
         inputFilter.setEnabled(isActive && needsFilter)
     }
 
@@ -130,6 +135,16 @@ final class AppModel: ObservableObject {
         let next = strengths.firstIndex(of: settings.haptics)! + 1
         settings.haptics = strengths[next % strengths.count]
         edges.tick()
+    }
+
+    /// Switches the ticks for windows, and lets the trackpad show how they feel.
+    func setWindowHaptics(_ isOn: Bool) {
+        settings.windowHaptics = isOn
+        tickForWindow()
+    }
+
+    private func tickForWindow() {
+        if settings.windowHaptics { edges.tick() }
     }
 
     // MARK: - Access
