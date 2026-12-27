@@ -1,3 +1,4 @@
+import AppKit
 import AudioToolbox
 import CoreAudio
 
@@ -58,6 +59,57 @@ nonisolated struct AudioDevice {
         var address = AudioObjectPropertyAddress(selector, scope: scope)
         var value = value
         return AudioObjectSetPropertyData(id, &address, 0, nil, UInt32(MemoryLayout<T>.size), &value) == noErr
+    }
+}
+
+/// The programs that can be heard right now.
+nonisolated enum AudioSource {
+    struct App {
+        let process: pid_t
+        let bundle: String
+    }
+
+    /// Always empty before macOS 14.2, which doesn't tell.
+    static var audible: [App] {
+        guard #available(macOS 14.2, *) else { return [] }
+        let system = AudioObjectID(kAudioObjectSystemObject)
+        var address = AudioObjectPropertyAddress(kAudioHardwarePropertyProcessObjectList)
+        var size: UInt32 = 0
+        guard AudioObjectGetPropertyDataSize(system, &address, 0, nil, &size) == noErr else { return [] }
+        var objects = [AudioObjectID](repeating: 0, count: Int(size) / MemoryLayout<AudioObjectID>.stride)
+        guard AudioObjectGetPropertyData(system, &address, 0, nil, &size, &objects) == noErr else { return [] }
+        return objects.compactMap { object in
+            var isAudible: UInt32 = 0
+            var process: pid_t = 0
+            guard read(kAudioProcessPropertyIsRunningOutput, of: object, into: &isAudible), isAudible != 0,
+                  read(kAudioProcessPropertyPID, of: object, into: &process)
+            else { return nil }
+            return owner(of: process, object)
+        }
+    }
+
+    /// Browsers like Chrome play sound in a helper that they start themselves. macOS knows the browser as the
+    /// player then. Safari's helper is started by macOS, and is the player itself.
+    @available(macOS 14.2, *)
+    private static func owner(of process: pid_t, _ object: AudioObjectID) -> App? {
+        var info = proc_bsdinfo()
+        let size = Int32(MemoryLayout<proc_bsdinfo>.size)
+        if proc_pidinfo(process, PROC_PIDTBSDINFO, 0, &info, size) == size, info.pbi_ppid > 1,
+           let parent = NSRunningApplication(processIdentifier: pid_t(info.pbi_ppid)),
+           let bundle = parent.bundleIdentifier {
+            return App(process: parent.processIdentifier, bundle: bundle)
+        }
+        var bundle: Unmanaged<CFString>?
+        guard read(kAudioProcessPropertyBundleID, of: object, into: &bundle), let bundle else { return nil }
+        return App(process: process, bundle: bundle.takeRetainedValue() as String)
+    }
+
+    private static func read<T: BitwiseCopyable>(
+        _ selector: AudioObjectPropertySelector, of object: AudioObjectID, into value: inout T
+    ) -> Bool {
+        var address = AudioObjectPropertyAddress(selector)
+        var size = UInt32(MemoryLayout<T>.size)
+        return AudioObjectGetPropertyData(object, &address, 0, nil, &size, &value) == noErr
     }
 }
 

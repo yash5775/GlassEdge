@@ -1,14 +1,18 @@
 import CMultitouch
+import Foundation
 import Testing
 @testable import EdgeKit
 
 @Suite("Seeking")
 struct SeekTests {
+    private let video = MediaPlayer(process: 10, bundle: "com.apple.WebKit.GPU", app: "com.apple.Safari")
+    private let film = MediaPlayer(process: 20, bundle: "com.colliderli.iina")
+
     @Test func `the position moves on while playing`() {
-        let playing = Playback(duration: 300, elapsed: 60, rate: 1, reportedAt: 1000)
+        let playing = Playback(player: video, duration: 300, elapsed: 60, rate: 1, reportedAt: 1000)
         #expect(playing.position(at: 1010) == 70)
         #expect(playing.position(at: 9999) == 300)
-        let paused = Playback(duration: 300, elapsed: 60, rate: 0, reportedAt: 1000)
+        let paused = Playback(player: video, duration: 300, elapsed: 60, rate: 0, reportedAt: 1000)
         #expect(paused.position(at: 1010) == 60)
     }
 
@@ -23,6 +27,50 @@ struct SeekTests {
         let scrub = Scrub(start: 3600, duration: 7200)
         #expect(scrub.target(offset: 0.5, sensitivity: 2) == 3900)
         #expect(scrub.target(offset: 0.5, sensitivity: 1) == 3750)
+    }
+
+    @Test func `what plays comes before a paused video that macOS calls active`() {
+        let paused = Playback(player: film, duration: 2600, elapsed: 1588, rate: 0, reportedAt: 1000)
+        let playing = Playback(player: video, duration: 900, elapsed: 60, rate: 1, reportedAt: 1000)
+        #expect(Playback.pick(from: [paused, playing], front: "com.apple.Safari") == playing)
+        #expect(Playback.pick(from: [paused, playing], front: "com.apple.finder") == playing)
+        #expect(Playback.pick(from: [paused, playing], front: "com.colliderli.iina") == paused)
+        #expect(Playback.pick(from: [playing, paused], front: "com.colliderli.iina") == playing)
+        #expect(Playback.pick(from: [], front: "com.apple.Safari") == nil)
+    }
+
+    @Test func `when everything is paused, the app in front counts`() {
+        let active = Playback(player: film, duration: 2600, elapsed: 1588, rate: 0, reportedAt: 1000)
+        let other = Playback(player: video, duration: 900, elapsed: 60, rate: 0, reportedAt: 1000)
+        #expect(Playback.pick(from: [active, other], front: "com.apple.Safari") == other)
+        #expect(Playback.pick(from: [active, other], front: "com.apple.finder") == active)
+        #expect(Playback.pick(from: [active, other], front: nil) == active)
+    }
+
+    @Test func `a jump counts until the player reports it`() {
+        let jump = Playback(player: video, duration: 900, elapsed: 500, rate: 1, reportedAt: 1010)
+        let old = Playback(player: video, duration: 900, elapsed: 60, rate: 1, reportedAt: 1000)
+        #expect(old.corrected(by: jump).position(at: 1012) == 502)
+        // It was paused for the jump and plays again.
+        let paused = Playback(player: video, duration: 900, elapsed: 60, rate: 0, reportedAt: 1005)
+        #expect(paused.corrected(by: jump).position(at: 1012) == 502)
+        let new = Playback(player: video, duration: 900, elapsed: 503, rate: 1, reportedAt: 1013)
+        #expect(new.corrected(by: jump) == new)
+        let nextVideo = Playback(player: video, duration: 300, elapsed: 0, rate: 1, reportedAt: 1000)
+        #expect(nextVideo.corrected(by: jump) == nextVideo)
+        let elsewhere = Playback(player: film, duration: 900, elapsed: 0, rate: 1, reportedAt: 1000)
+        #expect(elsewhere.corrected(by: jump) == elsewhere)
+        #expect(old.corrected(by: nil) == old)
+    }
+
+    @Test func `times read like in a video player`() {
+        let english = Locale(identifier: "en_US")
+        #expect(Clock.text(5.9, locale: english) == "0:05")
+        #expect(Clock.text(754, locale: english) == "12:34")
+        #expect(Clock.text(3723, locale: english) == "1:02:03")
+        #expect(Clock.change(from: 60.9, to: 140.1, locale: english) == "+1:20")
+        #expect(Clock.change(from: 60, to: 45, locale: english) == "−0:15")
+        #expect(Clock.change(from: 60.2, to: 60.7, locale: english) == "+0:00")
     }
 }
 

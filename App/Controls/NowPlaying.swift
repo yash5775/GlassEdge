@@ -1,3 +1,4 @@
+import AppKit
 import CoreAudio
 import EdgeKit
 import Foundation
@@ -13,15 +14,22 @@ final class NowPlaying {
     /// How far one pad width reaches.
     var sensitivity = 2.0
 
-    /// A slide along the media edge. The position it starts from arrives a moment after it began.
-    private struct Seek {
+    /// A slide along the media edge, from the first movement until the player is where it should be.
+    private final class Slide {
+        /// Where the track was, once that is known.
         var scrub: Scrub?
+        /// Distance slid so far, in pad widths.
         var offset = 0.0
         var isLifted = false
-        var lastSent: TimeInterval = 0
     }
 
-    private var seek: Seek?
+    private let display = SeekDisplay()
+    private var slide: Slide?
+    private var following: Task<Void, Never>?
+    /// What the last slide moved through.
+    private var player: MediaPlayer?
+    /// Where the last slide went to.
+    private var landing: Playback?
     private var lastRefresh: TimeInterval = 0
     private var observedOutput: AudioObjectID?
 
@@ -32,52 +40,107 @@ final class NowPlaying {
         Task {
             if !hasMedia { await refresh() }
             guard hasMedia else { return }
-            let code: UInt32 = switch command {
-            case .playPause: 2
-            case .next: 4
-            case .previous: 5
+            let code: MediaRemote.Command = switch command {
+            case .playPause: .playPause
+            case .next: .next
+            case .previous: .previous
             }
-            _ = Self.sendCommand?(code, nil)
+            MediaRemote.send(code)
         }
     }
 
     /// - Parameter onReady: Called once it's known what the slide moves through. Not called when there
     ///   is nothing, or when it can't be moved through, like a live stream.
     func beginSeeking(onReady: @escaping () -> Void) {
-        seek = Seek()
-        Task {
-            let playback = await refresh()
-            guard seek != nil else { return }
-            guard let playback, playback.duration > 1 else {
-                seek = nil
+        let slide = Slide()
+        self.slide = slide
+        let previous = following
+        following = Task {
+            await previous?.value
+            defer { if self.slide === slide { display.hide() } }
+            let found = await refresh()
+            let front = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
+            guard let playback = Playback.pick(from: found, front: front)?.corrected(by: landing),
+                  playback.duration > 1
+            else { return }
+            player = playback.player
+            if let active = found.first?.player, active != playback.player {
+                display.explain(that: active, keepsControlsFrom: playback.player, isPlaying: playback.rate > 0)
                 return
             }
-            seek?.scrub = Scrub(start: playback.position(at: Date().timeIntervalSince1970), duration: playback.duration)
+            slide.scrub = Scrub(start: playback.position(at: Date().timeIntervalSince1970), duration: playback.duration)
             onReady()
-            apply()
+            show(slide)
+            await follow(slide, through: playback)
         }
     }
 
     /// - Parameter offset: Distance slid so far, in pad widths.
     func moveSeek(to offset: Double) {
-        seek?.offset = offset
-        apply()
+        guard let slide else { return }
+        slide.offset = offset
+        show(slide)
     }
 
     func endSeeking() {
-        seek?.isLifted = true
-        apply()
+        slide?.isLifted = true
     }
 
-    private func apply() {
-        guard let current = seek, let scrub = current.scrub else { return }
-        let now = ProcessInfo.processInfo.systemUptime
-        // Players can't keep up with every movement, but the last one has to count.
-        if current.isLifted || now - current.lastSent >= 0.1, current.offset != 0 {
-            Self.setElapsedTime?(scrub.target(offset: current.offset, sensitivity: sensitivity))
-            seek?.lastSent = now
+    private func show(_ slide: Slide) {
+        guard let scrub = slide.scrub, let player else { return }
+        display.show(scrub, target: scrub.target(offset: slide.offset, sensitivity: sensitivity), in: player)
+    }
+
+    /// Takes the player to where the finger is, until the finger is lifted and the player has arrived.
+    private func follow(_ slide: Slide, through playback: Playback) async {
+        guard let scrub = slide.scrub else { return }
+        let start = scrub.target(offset: 0, sensitivity: sensitivity)
+        var arrived = start
+        var isUnlocked = !playback.player.isSafari
+        var isPaused = false
+        var refusals = 0
+
+        while true {
+            let isLast = slide.isLifted
+            let target = scrub.target(offset: slide.offset, sensitivity: sensitivity)
+            if target != arrived {
+                if await MediaRemote.send(.seek, to: playback.player, position: target) {
+                    arrived = target
+                    refusals = 0
+                } else if !isUnlocked {
+                    isUnlocked = true
+                    isPaused = playback.rate > 0
+                    await unlock(playback)
+                } else {
+                    refusals += 1
+                }
+            }
+            if isLast, arrived == target { break }
+            if refusals > 12 {
+                slide.scrub = nil
+                break
+            }
+            // Players can't keep up with every movement.
+            try? await Task.sleep(nanoseconds: 100_000_000)
         }
-        if current.isLifted { seek = nil }
+
+        if isPaused { await MediaRemote.send(.play, to: playback.player) }
+        if arrived != start {
+            landing = playback
+            landing?.elapsed = arrived
+            landing?.reportedAt = Date().timeIntervalSince1970
+        }
+    }
+
+    /// Safari often refuses to move a YouTube video, but never one that was paused with a command. It takes up
+    /// to half a second until that helps.
+    private func unlock(_ playback: Playback) async {
+        if playback.rate == 0 {
+            // A video that is paused already has to play for a moment before it can be paused.
+            await MediaRemote.send(.play, to: playback.player)
+            try? await Task.sleep(nanoseconds: 100_000_000)
+        }
+        await MediaRemote.send(.pause, to: playback.player)
     }
 
     // MARK: - What is playing
@@ -118,48 +181,12 @@ final class NowPlaying {
         }
     }
 
-    @discardableResult private func refresh() async -> Playback? {
-        let playback = await Self.read()
-        hasMedia = playback != nil
-        return playback
+    /// - Returns: All players that matter, starting with the one macOS calls active.
+    @discardableResult private func refresh() async -> [Playback] {
+        var others = AudioSource.audible.map { MediaPlayer(process: $0.process, bundle: $0.bundle) }
+        if let player { others.append(player) }
+        let found = await MediaRemote.read(others: others)
+        hasMedia = !found.isEmpty
+        return found
     }
-
-    /// macOS only tells its own programs what is playing. `osascript` is one of them, and takes about a
-    /// tenth of a second to answer.
-    @concurrent private static func read() async -> Playback? {
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")
-        process.arguments = ["-l", "JavaScript", "-e", script]
-        let output = Pipe()
-        process.standardOutput = output
-        process.standardError = FileHandle.nullDevice
-        guard (try? process.run()) != nil else { return nil }
-        let data = try? output.fileHandleForReading.readToEnd()
-        return data.flatMap { try? JSONDecoder().decode(Playback.self, from: $0) }
-    }
-
-    private nonisolated static let script = """
-        ObjC.import('Foundation');
-        function run() {
-            $.NSBundle.bundleWithPath('/System/Library/PrivateFrameworks/MediaRemote.framework/').load;
-            const item = $.NSClassFromString('MRNowPlayingRequest').localNowPlayingItem;
-            if (item.isNil() || item.nowPlayingInfo.isNil()) return '';
-            const value = (key) => {
-                const value = item.nowPlayingInfo.valueForKey('kMRMediaRemoteNowPlayingInfo' + key);
-                return value.isNil() ? null : value.js instanceof Date ? value.js.getTime() / 1000 : value.js;
-            };
-            return JSON.stringify({
-                duration: value('Duration') ?? 0,
-                elapsed: value('ElapsedTime') ?? 0,
-                rate: value('PlaybackRate') ?? 0,
-                reportedAt: value('Timestamp') ?? Date.now() / 1000,
-            });
-        }
-        """
-
-    private static let mediaRemote = PrivateFramework("MediaRemote")
-    private static let sendCommand = mediaRemote.function(
-        "MRMediaRemoteSendCommand", as: (@convention(c) (UInt32, CFDictionary?) -> Bool).self)
-    private static let setElapsedTime = mediaRemote.function(
-        "MRMediaRemoteSetElapsedTime", as: (@convention(c) (Double) -> Void).self)
 }

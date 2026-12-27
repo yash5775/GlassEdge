@@ -13,10 +13,11 @@ Control your Mac from the edges of the trackpad.
 | Slide the right edge | Volume |
 | Slide the left edge | Brightness |
 | Slide the top edge | Keyboard light |
-| Swipe or tap the bottom edge | Previous or next track, play or pause |
+| Slide the bottom edge | Move through a song or video |
+| Tap the bottom edge | Previous track, play or pause, next track |
 | Double-tap a corner | An action you choose. The top right mutes the sound |
 
-When you change the volume or brightness, macOS shows its own indicator. GlassEdge draws none of its own.
+When you change the volume or brightness, macOS shows its own indicator. When you slide through a song or video, GlassEdge shows the time where it will go on.
 
 Each edge has its own on and off button in the panel. Edges can also take two fingers instead of one. Left and right can be swapped, and so can top and bottom, in **Settings › Edges**.
 
@@ -59,6 +60,8 @@ The app is signed for development only. To give it to other people, sign it with
 
 ## Good to know
 
+- Apps can only control the player that macOS calls active. If a paused video has the controls while another one plays, GlassEdge says so and moves neither.
+- Safari only lets some YouTube videos be moved while they're paused. GlassEdge pauses those while you slide, and plays them again when you lift your finger.
 - macOS shows no indicator for most external monitors. GlassEdge still changes their brightness, over DDC/CI.
 - Taps on a corner that has an action no longer click.
 - GlassEdge uses private macOS frameworks to read the trackpad, so it can't be sold in the Mac App Store, and a macOS update can break parts of it.
