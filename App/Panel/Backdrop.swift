@@ -1,4 +1,5 @@
 import AppKit
+import SwiftUI
 
 /// The material behind GlassEdge's own surfaces: Liquid Glass where macOS has it, a blurred background
 /// before that. Both follow the Mac's glass and "Reduce transparency" settings by themselves.
@@ -28,15 +29,20 @@ enum Backdrop {
         return effect
     }
 
-    /// A stretchable rounded rectangle. Unlike a layer's corner radius, it also shapes the window's shadow.
+    /// A stretchable rectangle with Apple's continuous corners. Unlike a layer's corner radius, it also shapes
+    /// the window's shadow.
     private static func mask(cornerRadius: CGFloat) -> NSImage {
-        let side = cornerRadius * 2 + 1
+        // A continuous corner starts its bend earlier than a round one.
+        let corner = (cornerRadius * CALayer.cornerCurveExpansionFactor(.continuous)).rounded(.up)
+        let side = corner * 2 + 1
         let image = NSImage(size: NSSize(width: side, height: side), flipped: false) { rect in
-            NSColor.black.setFill()
-            NSBezierPath(roundedRect: rect, xRadius: cornerRadius, yRadius: cornerRadius).fill()
+            guard let context = NSGraphicsContext.current?.cgContext else { return false }
+            context.setFillColor(.black)
+            context.addPath(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous).path(in: rect).cgPath)
+            context.fillPath()
             return true
         }
-        image.capInsets = NSEdgeInsets(top: cornerRadius, left: cornerRadius, bottom: cornerRadius, right: cornerRadius)
+        image.capInsets = NSEdgeInsets(top: corner, left: corner, bottom: corner, right: corner)
         image.resizingMode = .stretch
         return image
     }

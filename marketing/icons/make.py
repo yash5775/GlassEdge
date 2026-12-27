@@ -6,21 +6,40 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 XCODE = subprocess.run(['xcode-select', '-p'], capture_output=True, text=True).stdout.strip()
 TOOL = XCODE + '/../Applications/Icon Composer.app/Contents/Executables/ictool'
 
+# Apple's continuous corner (G2), as SwiftUI's RoundedRectangle(style: .continuous) draws it for a radius of 1:
+# how far each point is from the corner, along the way in and along the way out.
+BEND = [(1.528665, 0), (1.08849, 0), (.868407, 0), (.631494, .074911), (.372824, .16906), (.16906, .372824),
+        (.074911, .631494), (0, .868407), (0, 1.08849), (0, 1.528665)]
+STEP = {'R': (1, 0), 'L': (-1, 0), 'U': (0, -1), 'D': (0, 1)}
+
+def bend(x, y, r, way):
+    """A line to the corner at x, y and around it. way is the direction in and out, for example 'RD'."""
+    (ix, iy), (ox, oy) = STEP[way[0]], STEP[way[1]]
+    at = [f'{x - ix * a * r + ox * b * r:.3f} {y - iy * a * r + oy * b * r:.3f}' for a, b in BEND]
+    return f'L{at[0]}C{" ".join(at[1:4])}C{" ".join(at[4:7])}C{" ".join(at[7:])}'
+
+def box(x, y, w, h, r):
+    d = bend(x + w, y, r, 'RD') + bend(x + w, y + h, r, 'DL') + bend(x, y + h, r, 'LU') + bend(x, y, r, 'UR')
+    return 'M' + d[1:] + 'Z'
+
+def path(d): return f'<path d="{d}" {{f}}/>'
+
 # Each layer: its shape, how see-through it is, and whether it is glass. The first one lies on top.
 ICONS = {
     'pane': [('<rect x="530" y="340" width="220" height="520" rx="110" {f}/>', 1, 0),
-             ('<path d="M-80 200H450A190 190 0 0 1 640 390V1104H-80Z" {f}/>', .45, 1)],
+             (path('M-80 200' + bend(640, 200, 190, 'RD') + 'V1104H-80Z'), .45, 1)],
     'frame': [('<rect x="736" y="306" width="150" height="412" rx="75" {f}/>', 1, 0),
               ('<g {f}><rect x="138" y="306" width="150" height="412" rx="75"/><rect x="306" y="138" width="412" height="150" rx="75"/><rect x="306" y="736" width="412" height="150" rx="75"/></g>', .5, 1)],
-    'corner': [('<path d="M300 186H640A198 198 0 0 1 838 384V724A66 66 0 0 1 706 724V384A66 66 0 0 0 640 318H300A66 66 0 0 1 300 186Z" {f}/>', 1, 0),
-               ('<path d="M-80 390H494A140 140 0 0 1 634 530V1104H-80Z" {f}/>', .45, 1)],
-    'panes': [('<rect x="-120" y="376" width="768" height="768" rx="176" {f}/>', .62, 1),
-              ('<rect x="376" y="-120" width="768" height="768" rx="176" {f}/>', .9, 1)],
+    'corner': [(path('M300 186' + bend(838, 186, 198, 'RD') + 'V724A66 66 0 0 1 706 724' + bend(706, 318, 66, 'UL') + 'H300A66 66 0 0 1 300 186Z'), 1, 0),
+               (path('M-80 390' + bend(634, 390, 140, 'RD') + 'V1104H-80Z'), .45, 1)],
+    'panes': [(path(box(-120, 376, 768, 768, 176)), .62, 1),
+              (path(box(376, -120, 768, 768, 176)), .9, 1)],
     'ripple': [('<circle cx="800" cy="224" r="150" {f}/>', 1, 0),
                ('<circle cx="800" cy="224" r="372" {f}/>', .5, 1),
                ('<circle cx="800" cy="224" r="610" {f}/>', .3, 1)],
     'g': [('<rect x="520" y="462" width="306" height="140" rx="70" {f}/>', 1, 0),
-          ('<path d="M414 198H610C708 198 790 262 817 352A70 70 0 0 1 683 393C672 359 648 338 610 338H414A76 76 0 0 0 338 414V610A76 76 0 0 0 414 686H610A76 76 0 0 0 686 610V532A70 70 0 0 1 826 532V610A216 216 0 0 1 610 826H414A216 216 0 0 1 198 610V414A216 216 0 0 1 414 198Z" {f}/>', .55, 1)],
+          (path('M610 198C708 198 790 262 817 352A70 70 0 0 1 683 393C672 359 648 338 610 338' + bend(338, 338, 60, 'LD') + bend(338, 686, 60, 'DR')
+              + bend(686, 686, 60, 'RU') + 'V532A70 70 0 0 1 826 532' + bend(826, 826, 192, 'DL') + bend(198, 826, 192, 'LU') + bend(198, 198, 192, 'UR') + 'Z'), .55, 1)],
 }
 COLORS = {  # top and bottom of the background, and what the shapes are filled with
     'teal': ('#28C7AA', '#075568', '#fff'), 'blue': ('#4DB1FF', '#0A47C4', '#fff'),
@@ -38,7 +57,7 @@ def build(icon, color):
         svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">' + shape.replace('{f}', f'fill="{ink}"') + '</svg>'
         open(f'{path}/Assets/layer{n}.svg', 'w').write(svg)
         layer = {'image-name': f'layer{n}.svg', 'name': f'layer{n}', 'opacity': opacity}
-        if (icon, color) != ('pane', 'teal'):  # that one is the icon the app has now
+        if (icon, color) != ('pane', 'teal'):  # the app's first icon
             layer['fill-specializations'] = [{'appearance': 'dark', 'value': {'solid': rgb(DARK[color])}}, {'appearance': 'tinted', 'value': {'solid': rgb('#FFFFFF')}}]
         groups.append({'layers': [layer],
                        'shadow': {'kind': 'neutral', 'opacity': .35}, 'translucency': {'enabled': bool(glass), 'value': .5}})

@@ -1,5 +1,6 @@
 import AppKit
 import Combine
+import SwiftUI
 
 /// GlassEdge's place in the menu bar. A click opens the panel, a secondary click a short menu.
 final class MenuBarIcon: NSObject, NSMenuDelegate {
@@ -92,11 +93,14 @@ final class MenuBarIcon: NSObject, NSMenuDelegate {
     /// A trackpad with its right edge filled in.
     private static let icon: NSImage = {
         let image = NSImage(size: NSSize(width: 18, height: 18), flipped: false) { _ in
-            let pad = NSRect(x: 1.75, y: 3.75, width: 14.5, height: 10.5)
-            let outline = NSBezierPath(roundedRect: pad, xRadius: 3, yRadius: 3)
-            outline.lineWidth = 1.5
-            outline.stroke()
-            NSBezierPath(roundedRect: NSRect(x: 11.5, y: 5.75, width: 2.75, height: 6.5), xRadius: 1.2, yRadius: 1.2).fill()
+            guard let context = NSGraphicsContext.current?.cgContext else { return false }
+            let pad = CGRect(x: 1.75, y: 3.75, width: 14.5, height: 10.5)
+            context.addPath(RoundedRectangle(cornerRadius: 3, style: .continuous).path(in: pad).cgPath)
+            context.setLineWidth(1.5)
+            context.strokePath()
+            let edge = CGRect(x: 11.5, y: 5.75, width: 2.75, height: 6.5)
+            context.addPath(RoundedRectangle(cornerRadius: 1.2, style: .continuous).path(in: edge).cgPath)
+            context.fillPath()
             return true
         }
         image.isTemplate = true
