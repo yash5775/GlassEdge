@@ -14,7 +14,7 @@ h1 i{font-family:News;font-weight:400;letter-spacing:-.045em;font-size:1.08em;li
 .hud div{display:flex;align-items:center;gap:11px;margin-top:11px}.hud b{flex:1;height:7px;border-radius:9px;background:var(--trk);overflow:hidden}.hud b u{display:block;height:100%;background:var(--pink);border-radius:9px}.hud img{height:17px;opacity:.8}
 .tile{position:absolute;display:flex;flex-direction:column;justify-content:space-between;box-shadow:0 22px 46px rgba(10,20,24,.24),0 4px 12px rgba(10,20,24,.14)}
 .finger{position:absolute;border-radius:50%;transform:translate(-50%,-50%)}
-</style><body><script src="line.js"></script><script src="more.js"></script><script>
+</style><body><script src="line.js"></script><script src="more.js"></script><script src="final.js"></script><script>
 const q=new URLSearchParams(location.search),style=q.get('s'),LINE=q.get('line')??(style==='tilt'?'glass':'') /* a look from line.js; the other sets keep the thick blue strip */,v=q.get('v'),W=1440,H=900,R=document.documentElement.style;
 const dark={'edge-teal':1,'tilt-dark':1,'desk-water':1}[style+'-'+v],m=dark?'dark':'light';
 const set=o=>Object.entries(o).forEach(([k,x])=>R.setProperty('--'+k,x));
@@ -125,7 +125,8 @@ function desk(){const P=v==='desert'?['farland/hero-wide.jpg','','shoal/lencois.
  +say(t,64,900-64-t.length*1.06*(w7?84:104),w7?84:104,{css:'color:#fff;font-weight:600;'})
  +(w7?win('photo',560,64,404,800,1)+target(980,64,436,800)+win('note',900,170,440,420,.86)+cursor(1160,184,24)+swipe(262,330,380,0):panel(st[i],PX,52,PW))
  +(i===1?hud('MacBook Pro Speakers',SPK,.64,1104,54,312):i===2?hud('Display',SUN,.68,1104,54,312):i===3?hud('Keyboard',KEY,.5,1104,54,312):i===4?song(1104,54,312):'')+'</div>'}).join('')}
-document.body.insertAdjacentHTML('beforeend',{edge,tilt,desk,see,cards,objects}[style]());
+const final=style==='tilt'&&!dark&&FINAL[q.get('shot')]; // pictures 3, 4 and 9 have a file of their own
+document.body.insertAdjacentHTML('beforeend',(final||{edge,tilt,desk,see,cards,objects}[style])());
 if(LINE)drawLines();
 // ?shot=3 shows only the third picture
 if(q.get('shot'))document.body.style.marginLeft=-(q.get('shot')-1)*W+'px';
