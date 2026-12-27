@@ -9,6 +9,7 @@ enum MediaRemote {
         case playPause = 2
         case next = 4
         case previous = 5
+        case speed = 19
         case seek = 24
     }
 
@@ -23,16 +24,17 @@ enum MediaRemote {
     ///
     /// - Parameters:
     ///   - player: The active player. macOS ignores any other one here and tells the active one.
-    ///   - position: In seconds, for `seek`.
+    ///   - value: The position in seconds for `seek`, or how many times faster for `speed`.
     /// - Returns: Whether the player did it. Only a clear no counts as one, because not every player answers.
     @discardableResult
-    static func send(_ command: Command, to player: MediaPlayer, position: Double? = nil) async -> Bool {
+    static func send(_ command: Command, to player: MediaPlayer, value: Double? = nil) async -> Bool {
         guard let sendToClient, let client = createClient?(player.process, player.bundle as CFString)?.takeRetainedValue()
         else {
-            if let position { setElapsedTime?(position) } else { send(command) }
+            if command == .seek, let value { setElapsedTime?(value) } else { send(command) }
             return true
         }
-        let options = position.map { ["kMRMediaRemoteOptionPlaybackPosition": $0] as CFDictionary }
+        let option = command == .speed ? "kMRMediaRemoteOptionPlaybackRate" : "kMRMediaRemoteOptionPlaybackPosition"
+        let options = value.map { [option: $0] as CFDictionary }
         return await withCheckedContinuation { continuation in
             var waiting: CheckedContinuation<Bool, Never>? = continuation
             let finish = { (isDone: Bool) in

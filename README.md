@@ -15,7 +15,7 @@ Control your Mac from the edges of the trackpad.
 | Slide the top edge | Keyboard light |
 | Slide the bottom edge | Move through a song or video |
 | Tap the bottom edge | Previous track, play or pause, next track |
-| Double-tap a corner | An action you choose. The top right mutes the sound |
+| Double-tap a corner | An action you choose, like Mission Control or a faster video. The top right mutes the sound |
 
 When you change the volume or brightness, macOS shows its own indicator. When you slide through a song or video, GlassEdge shows the time where it will go on.
 
@@ -58,6 +58,15 @@ Needs macOS 13 or later, and Xcode to build it.
 
 The app is signed for development only. To give it to other people, sign it with a Developer ID certificate and have Apple notarize it.
 
+### YouTube: ads and speed
+
+With the small browser extension that comes with the app, the bottom edge also moves through ads, and a corner can play ads and videos at 2×, 4×, 8× or 16×. Double-tap the corner again for normal speed. After a faster ad, the video starts at normal speed.
+
+- **Safari 18 or later:** open **Safari › Settings › Extensions**, turn on **GlassEdge**, and always allow it on youtube.com. If you added YouTube to your Dock, do the same in the settings of that app.
+- **Chrome:** open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked** and choose the `Extension/Resources` folder.
+
+Reload YouTube afterwards. Some other apps can change their speed without the extension. YouTube's terms don't allow skipping ads, and a change on their side can stop this from working.
+
 ## Good to know
 
 - Apps can only control the player that macOS calls active. If a paused video has the controls while another one plays, GlassEdge says so and moves neither.
@@ -70,3 +79,4 @@ The app is signed for development only. To give it to other people, sign it with
 
 - `EdgeKit/` finds the gestures and works out window positions. Run its tests with `cd EdgeKit && swift test`.
 - `App/Input/` reads touches, `App/Controls/` presses keys and controls media, `App/Windows/` moves windows, and `App/Panel/` is the interface.
+- `Extension/` is the browser extension for YouTube.

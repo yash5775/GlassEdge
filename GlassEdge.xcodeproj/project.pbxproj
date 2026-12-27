@@ -9,16 +9,60 @@
 /* Begin PBXBuildFile section */
 		6E0000000000000000000001 /* EdgeKit in Frameworks */ = {isa = PBXBuildFile; productRef = 6E0000000000000000000021 /* EdgeKit */; };
 		6E0000000000000000000002 /* CMultitouch in Frameworks */ = {isa = PBXBuildFile; productRef = 6E0000000000000000000022 /* CMultitouch */; };
+		6E0000000000000000000040 /* GlassEdge Extension.appex in Embed Extensions */ = {isa = PBXBuildFile; fileRef = 6E0000000000000000000041 /* GlassEdge Extension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		6E0000000000000000000042 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 6E0000000000000000000018 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 6E0000000000000000000044;
+			remoteInfo = "GlassEdge Extension";
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		6E0000000000000000000043 /* Embed Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				6E0000000000000000000040 /* GlassEdge Extension.appex in Embed Extensions */,
+			);
+			name = "Embed Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
 		6E0000000000000000000010 /* GlassEdge.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = GlassEdge.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		6E0000000000000000000041 /* GlassEdge Extension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = "GlassEdge Extension.appex"; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
+		6E0000000000000000000045 /* Exceptions for "Extension" folder in "GlassEdge Extension" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = 6E0000000000000000000044 /* GlassEdge Extension */;
+		};
+/* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		6E0000000000000000000011 /* App */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			path = App;
+			sourceTree = "<group>";
+		};
+		6E0000000000000000000046 /* Extension */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				6E0000000000000000000045 /* Exceptions for "Extension" folder in "GlassEdge Extension" target */,
+			);
+			path = Extension;
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -33,6 +77,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		6E0000000000000000000047 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -40,6 +91,7 @@
 			isa = PBXGroup;
 			children = (
 				6E0000000000000000000011 /* App */,
+				6E0000000000000000000046 /* Extension */,
 				6E0000000000000000000014 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -49,6 +101,7 @@
 			isa = PBXGroup;
 			children = (
 				6E0000000000000000000010 /* GlassEdge.app */,
+				6E0000000000000000000041 /* GlassEdge Extension.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -63,10 +116,12 @@
 				6E0000000000000000000016 /* Sources */,
 				6E0000000000000000000012 /* Frameworks */,
 				6E0000000000000000000017 /* Resources */,
+				6E0000000000000000000043 /* Embed Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				6E0000000000000000000048 /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				6E0000000000000000000011 /* App */,
@@ -79,6 +134,26 @@
 			productName = GlassEdge;
 			productReference = 6E0000000000000000000010 /* GlassEdge.app */;
 			productType = "com.apple.product-type.application";
+		};
+		6E0000000000000000000044 /* GlassEdge Extension */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 6E0000000000000000000051 /* Build configuration list for PBXNativeTarget "GlassEdge Extension" */;
+			buildPhases = (
+				6E0000000000000000000049 /* Sources */,
+				6E0000000000000000000047 /* Frameworks */,
+				6E0000000000000000000050 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				6E0000000000000000000046 /* Extension */,
+			);
+			name = "GlassEdge Extension";
+			productName = "GlassEdge Extension";
+			productReference = 6E0000000000000000000041 /* GlassEdge Extension.appex */;
+			productType = "com.apple.product-type.app-extension";
 		};
 /* End PBXNativeTarget section */
 
@@ -108,12 +183,20 @@
 			projectRoot = "";
 			targets = (
 				6E0000000000000000000015 /* GlassEdge */,
+				6E0000000000000000000044 /* GlassEdge Extension */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
 		6E0000000000000000000017 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		6E0000000000000000000050 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -130,7 +213,22 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		6E0000000000000000000049 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		6E0000000000000000000048 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 6E0000000000000000000044 /* GlassEdge Extension */;
+			targetProxy = 6E0000000000000000000042 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
 		6E0000000000000000000031 /* Debug */ = {
@@ -226,6 +324,56 @@
 			};
 			name = Release;
 		};
+		6E0000000000000000000052 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = Extension/Extension.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = R32HG2WL5G;
+				ENABLE_HARDENED_RUNTIME = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Extension/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = GlassEdge;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@executable_path/../../../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = app.glassedge.mac.extension;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 6.0;
+			};
+			name = Debug;
+		};
+		6E0000000000000000000053 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = Extension/Extension.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = R32HG2WL5G;
+				ENABLE_HARDENED_RUNTIME = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Extension/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = GlassEdge;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@executable_path/../../../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = app.glassedge.mac.extension;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 6.0;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -243,6 +391,15 @@
 			buildConfigurations = (
 				6E0000000000000000000034 /* Debug */,
 				6E0000000000000000000035 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		6E0000000000000000000051 /* Build configuration list for PBXNativeTarget "GlassEdge Extension" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				6E0000000000000000000052 /* Debug */,
+				6E0000000000000000000053 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

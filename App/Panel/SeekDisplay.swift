@@ -2,8 +2,8 @@ import AppKit
 import EdgeKit
 import SwiftUI
 
-/// Shows where a song or video will go on while a finger slides along the media edge. macOS has its own
-/// indicators for volume and brightness, but none for this.
+/// Shows where a song or video will go on while a finger slides along the media edge, and its speed after a
+/// change. macOS has its own indicators for volume and brightness, but none for this.
 final class SeekDisplay {
     private static let size = CGSize(width: 340, height: 72)
     fileprivate static let cornerRadius: CGFloat = 22
@@ -29,6 +29,24 @@ final class SeekDisplay {
                 title: "\(active.running?.localizedName ?? "Another app") has the controls",
                 detail: isPlaying ? "To switch, pause and play \(video)." : "To switch, play \(video)."
             ), in: player)
+        open()
+    }
+
+    func show(speed: Double, in player: MediaPlayer) {
+        model.show(SeekModel.Note(title: speed == 1 ? "Normal speed" : "Speed \(speed.formatted())×"), in: player)
+        open()
+    }
+
+    /// - Parameter isBusy: The player couldn't be asked right now.
+    func explainMissingSpeed(in player: MediaPlayer, isBusy: Bool = false) {
+        let detail = if isBusy {
+            "Try again in a moment."
+        } else if player.isBrowser {
+            "YouTube needs the GlassEdge extension."
+        } else {
+            "\(player.running?.localizedName ?? "This app") doesn't offer it."
+        }
+        model.show(SeekModel.Note(title: "The speed didn't change", detail: detail), in: player)
         open()
     }
 
@@ -58,7 +76,7 @@ final class SeekDisplay {
         guard isShown, let panel else { return }
         hiding?.cancel()
         hiding = Task {
-            let time: UInt64 = model.note == nil ? 700_000_000 : 3_000_000_000
+            let time: UInt64 = model.note?.detail == nil ? 700_000_000 : 3_000_000_000
             guard (try? await Task.sleep(nanoseconds: time)) != nil else { return }
             isShown = false
             fade(panel, to: 0, during: 0.2)
@@ -97,9 +115,17 @@ final class SeekDisplay {
     }
 }
 
-private extension MediaPlayer {
+extension MediaPlayer {
+    /// Whether it plays on a website.
+    var isBrowser: Bool {
+        guard !isSafari, let website = URL(string: "https://www.youtube.com") else { return true }
+        return NSWorkspace.shared.urlsForApplications(toOpen: website).contains {
+            Bundle(url: $0)?.bundleIdentifier.map(belongs) ?? false
+        }
+    }
+
     /// The app people see.
-    var running: NSRunningApplication? {
+    fileprivate var running: NSRunningApplication? {
         NSRunningApplication.runningApplications(withBundleIdentifier: app ?? bundle).first
     }
 }
@@ -107,7 +133,7 @@ private extension MediaPlayer {
 private final class SeekModel: ObservableObject {
     struct Note {
         let title: String
-        let detail: String
+        var detail: String?
     }
 
     @Published private(set) var note: Note?
@@ -162,9 +188,11 @@ private struct SeekView: View {
         VStack(alignment: .leading, spacing: 3) {
             Text(note.title)
                 .font(.system(size: 15, weight: .semibold))
-            Text(note.detail)
-                .font(.system(size: 13, weight: .medium))
-                .foregroundStyle(Self.detail)
+            if let detail = note.detail {
+                Text(detail)
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(Self.detail)
+            }
         }
         .lineLimit(1)
         .minimumScaleFactor(0.8)

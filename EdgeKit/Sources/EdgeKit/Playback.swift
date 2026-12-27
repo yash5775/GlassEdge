@@ -11,7 +11,7 @@ public struct MediaPlayer: Sendable, Hashable, Codable {
     /// Whether it's a website in Safari, or in another app that shows websites the way Safari does.
     public var isSafari: Bool { bundle.hasPrefix("com.apple.WebKit") }
 
-    func belongs(to bundle: String) -> Bool { self.bundle == bundle || app == bundle }
+    public func belongs(to bundle: String) -> Bool { self.bundle == bundle || app == bundle }
 
     public init(process: Int32, bundle: String, app: String? = nil) {
         self.process = process
@@ -89,6 +89,14 @@ public struct Scrub: Sendable, Equatable {
         let span = min(duration, Self.longestSpan) * sensitivity / 2
         // Stopping just short of the end keeps the player from jumping to the next track.
         return min(max(start + offset * span, 0), max(duration - 1, 0))
+    }
+}
+
+/// A seek that means a speed, for the browser extension. It says so with the fraction of the second.
+public enum SpeedSignal {
+    /// - Returns: A position close to the given one, so nothing much happens where the extension is missing.
+    public static func position(near position: Double, speed: Int) -> Double {
+        position.rounded(.down) + Double(speed) / 1000 + 0.00037
     }
 }
 

@@ -58,16 +58,7 @@ final class NowPlaying {
         following = Task {
             await previous?.value
             defer { if self.slide === slide { display.hide() } }
-            let found = await refresh()
-            let front = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
-            guard let playback = Playback.pick(from: found, front: front)?.corrected(by: landing),
-                  playback.duration > 1
-            else { return }
-            player = playback.player
-            if let active = found.first?.player, active != playback.player {
-                display.explain(that: active, keepsControlsFrom: playback.player, isPlaying: playback.rate > 0)
-                return
-            }
+            guard let playback = await controllable(), playback.duration > 1 else { return }
             slide.scrub = Scrub(start: playback.position(at: Date().timeIntervalSince1970), duration: playback.duration)
             onReady()
             show(slide)
@@ -104,7 +95,9 @@ final class NowPlaying {
             let isLast = slide.isLifted
             let target = scrub.target(offset: slide.offset, sensitivity: sensitivity)
             if target != arrived {
-                if await MediaRemote.send(.seek, to: playback.player, position: target) {
+                // A finer position could look like a speed to the extension for YouTube.
+                let position = (target * 10).rounded() / 10
+                if await MediaRemote.send(.seek, to: playback.player, value: position) {
                     arrived = target
                     refusals = 0
                 } else if !isUnlocked {
@@ -143,7 +136,67 @@ final class NowPlaying {
         await MediaRemote.send(.pause, to: playback.player)
     }
 
+    // MARK: - Speed
+
+    /// Plays faster, or at normal speed again when it already plays that fast.
+    func toggleSpeed(_ speed: Int) {
+        let previous = following
+        following = Task {
+            await previous?.value
+            defer { display.hide() }
+            guard let playback = await controllable() else { return }
+            if playback.player.isBrowser {
+                guard await signal(speed, to: playback) else {
+                    display.explainMissingSpeed(in: playback.player, isBusy: true)
+                    return
+                }
+            } else {
+                await MediaRemote.send(.speed, to: playback.player, value: playback.rate == Double(speed) ? 1 : Double(speed))
+            }
+            // Paused videos report no speed.
+            guard playback.rate > 0 else { return }
+            for _ in 0..<5 {
+                try? await Task.sleep(nanoseconds: 100_000_000)
+                let rate = await refresh().first { $0.player == playback.player }?.rate ?? 0
+                if rate > 0, rate != playback.rate { return display.show(speed: rate, in: playback.player) }
+            }
+            display.explainMissingSpeed(in: playback.player)
+        }
+    }
+
+    /// Browsers have no command for the speed. The extension for YouTube reads it from a seek instead, and
+    /// without the extension the video stays where it is.
+    ///
+    /// - Returns: Whether the page got it. Safari refuses while a video loads, for example.
+    private func signal(_ speed: Int, to playback: Playback) async -> Bool {
+        let position = SpeedSignal.position(near: playback.position(at: Date().timeIntervalSince1970), speed: speed)
+        if await MediaRemote.send(.seek, to: playback.player, value: position) { return true }
+        guard playback.player.isSafari else { return false }
+        await unlock(playback)
+        var isDone = false
+        for _ in 0..<12 {
+            isDone = await MediaRemote.send(.seek, to: playback.player, value: position)
+            if isDone { break }
+            try? await Task.sleep(nanoseconds: 100_000_000)
+        }
+        if playback.rate > 0 { await MediaRemote.send(.play, to: playback.player) }
+        return isDone
+    }
+
     // MARK: - What is playing
+
+    /// What gestures control right now. When that is out of reach, this says why.
+    private func controllable() async -> Playback? {
+        let found = await refresh()
+        let front = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
+        guard let playback = Playback.pick(from: found, front: front)?.corrected(by: landing) else { return nil }
+        player = playback.player
+        if let active = found.first?.player, active != playback.player {
+            display.explain(that: active, keepsControlsFrom: playback.player, isPlaying: playback.rate > 0)
+            return nil
+        }
+        return playback
+    }
 
     /// Looks again whenever sound starts or stops, which costs nothing in between.
     func observe() {

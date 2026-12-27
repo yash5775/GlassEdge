@@ -72,6 +72,14 @@ struct SeekTests {
         #expect(Clock.change(from: 60, to: 45, locale: english) == "−0:15")
         #expect(Clock.change(from: 60.2, to: 60.7, locale: english) == "+0:00")
     }
+
+    @Test(arguments: [2, 4, 8, 16]) func `a speed travels in the fraction of a second`(speed: Int) {
+        let position = SpeedSignal.position(near: 7384.96, speed: speed)
+        #expect(Int(position) == 7384)
+        // What the extension does with it. Chrome rounds positions to a millionth of a second.
+        let arrived = (position * 1_000_000).rounded() / 1_000_000
+        #expect(abs(arrived.truncatingRemainder(dividingBy: 1) * 1000 - 0.37 - Double(speed)) < 0.005)
+    }
 }
 
 @Suite("Monitor messages")

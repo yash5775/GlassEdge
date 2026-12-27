@@ -11,7 +11,7 @@ derived=$(mktemp -d)
 trap 'rm -rf "$derived"' EXIT
 
 if ! xcodebuild -project GlassEdge.xcodeproj -scheme GlassEdge -configuration Release \
-  -destination 'generic/platform=macOS' -derivedDataPath "$derived" \
+  -destination 'generic/platform=macOS' SYMROOT="$derived/Products" OBJROOT="$derived/Intermediates" \
   CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO build > "$derived/build.log" 2>&1; then
   grep -E 'error:' "$derived/build.log" | sort -u || tail -20 "$derived/build.log"
   exit 1
@@ -20,7 +20,10 @@ fi
 identity=$(security find-identity -v -p codesigning | awk '/Apple Development/ { print $2; exit }')
 [[ -n $identity ]] || echo "No Apple Development certificate found, signing ad hoc."
 
-app="$derived/Build/Products/Release/GlassEdge.app"
+app="$derived/Products/Release/GlassEdge.app"
+# From the inside out: the app's signature covers the extension's.
+codesign --force --options runtime --timestamp=none --sign "${identity:--}" \
+  --entitlements Extension/Extension.entitlements "$app/Contents/PlugIns/GlassEdge Extension.appex"
 codesign --force --options runtime --timestamp=none --sign "${identity:--}" "$app"
 codesign --verify --strict --deep "$app"
 
