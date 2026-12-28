@@ -21,9 +21,20 @@ export default function Support() {
           <div>
             <dt>Needs access</dt>
             <dd>
-              Open <b>System Settings&nbsp;› Privacy &amp; Security&nbsp;› Accessibility</b> and switch GlassEdge on. If it is on
-              already, select it, remove it with the minus button, and open GlassEdge again. This can happen after you
-              put a new version in Applications.
+              <p>
+                <b>macOS 27.3 or later:</b> Open <b>System Settings&nbsp;› Privacy &amp; Security&nbsp;› System &amp; App
+                Protection Override</b>. Click <b>+</b>, choose GlassEdge, then click <b>Override System
+                Protections</b>. Don’t click <b>Choose Apps</b>: GlassEdge would only work in the apps you pick, and
+                without any it disappears from the list again.
+              </p>
+              <p>
+                <b>Older macOS:</b> Open <b>System Settings&nbsp;› Privacy &amp; Security&nbsp;› Accessibility</b> and
+                switch GlassEdge on. In macOS 27.0 to 27.2, the page is called <b>Device Control &amp; Data Access</b>.
+              </p>
+              <p>
+                If GlassEdge is in the list already, select it, remove it with the minus button, and add it again. This
+                can be needed after you put a new version in Applications.
+              </p>
             </dd>
           </div>
           <div><dt>Paused</dt><dd>Click the button with three dots at the bottom of the panel and choose <b>Resume GlassEdge</b>.</dd></div>
@@ -64,7 +75,10 @@ export default function Support() {
         <ol>
           <li>Switch off <b>Open at login</b> in <b>Settings&nbsp;› General</b>, then quit GlassEdge with the button at the bottom of the panel.</li>
           <li>Drag GlassEdge from Applications to the Trash.</li>
-          <li>Remove it from the list in <b>System Settings&nbsp;› Privacy &amp; Security&nbsp;› Accessibility</b>.</li>
+          <li>
+            Remove it from the list in <b>System Settings&nbsp;› Privacy &amp; Security&nbsp;› System &amp; App Protection
+            Override</b>. Before macOS 27.3, the list is called <b>Accessibility</b>.
+          </li>
           <li>
             To delete your settings too, run this line in Terminal.
             <Commands lines={['defaults delete app.glassedge.mac']} />

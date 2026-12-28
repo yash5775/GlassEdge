@@ -53,11 +53,16 @@ export default function Privacy() {
         </p>
       </section>
       <section>
-        <h2>The Accessibility permission</h2>
+        <h2>Control of your Mac</h2>
         <p>
-          macOS asks you before GlassEdge may press the volume and brightness keys for you and move windows. GlassEdge
-          uses the permission only for what you do on the trackpad or mouse and with its shortcuts. You can take it back
-          in <b>System Settings&nbsp;› Privacy &amp; Security&nbsp;› Accessibility</b>.
+          GlassEdge needs your permission to press the volume and brightness keys for you and to move windows. This
+          permission is wide: macOS warns that an app with it could control your whole Mac and read your data. GlassEdge
+          uses it only for what you do on the trackpad or mouse and with its shortcuts. It doesn’t read your files,
+          messages, photos or websites.
+        </p>
+        <p>
+          You can take the permission back in <b>System Settings&nbsp;› Privacy &amp; Security&nbsp;› System &amp; App
+          Protection Override</b>. Before macOS 27.3, it is called <b>Accessibility</b>.
         </p>
       </section>
       <section>

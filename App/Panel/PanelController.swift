@@ -8,6 +8,7 @@ final class PanelController: NSObject, NSWindowDelegate {
     /// Called when the panel opens or closes.
     var onChange: ((_ isOpen: Bool) -> Void)?
 
+    private let model: AppModel
     private let panel = Panel()
     private let motion: PanelMotion
     private let navigation = PanelNavigation()
@@ -16,6 +17,7 @@ final class PanelController: NSObject, NSWindowDelegate {
     private var top: CGFloat = 0
 
     init(model: AppModel) {
+        self.model = model
         content = NSHostingController(rootView: PanelView(model: model, navigation: navigation))
         motion = PanelMotion(panel: panel)
         super.init()
@@ -39,6 +41,7 @@ final class PanelController: NSObject, NSWindowDelegate {
     }
 
     func open(below icon: NSRect, on screen: NSScreen, showsSettings: Bool = false) {
+        guard !isOpen else { return }
         let area = screen.visibleFrame.insetBy(dx: 8, dy: 8)
         top = min(icon.minY, screen.visibleFrame.maxY) - 5
 
@@ -62,7 +65,7 @@ final class PanelController: NSObject, NSWindowDelegate {
         // The panel notices by itself when another window becomes active. Clicks on the menu bar and the
         // Dock don't do that.
         clickMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
-            if !icon.contains(NSEvent.mouseLocation) { self?.close() }
+            if !icon.contains(NSEvent.mouseLocation) { self?.closeUnlessGuiding() }
         }
         onChange?(true)
     }
@@ -78,7 +81,12 @@ final class PanelController: NSObject, NSWindowDelegate {
     }
 
     func windowDidResignKey(_ notification: Notification) {
-        close()
+        closeUnlessGuiding()
+    }
+
+    /// The steps for giving access stay on screen while they're followed in System Settings.
+    private func closeUnlessGuiding() {
+        if !model.isGivingAccess { close() }
     }
 
     /// Follows the height of the content. The top edge stays where it is.

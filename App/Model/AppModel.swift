@@ -16,10 +16,11 @@ final class AppModel: ObservableObject {
         }
     }
 
-    /// Whether macOS lets GlassEdge press keys and see clicks: the Accessibility permission.
-    @Published private(set) var hasAccess = AXIsProcessTrusted()
+    @Published private(set) var access = Access.current
     /// Whether macOS's own dialog for that has been shown since GlassEdge was opened.
     @Published private(set) var hasAskedForAccess = false
+    /// Whether someone is giving access in System Settings right now, with the panel as their guide.
+    @Published private(set) var isGivingAccess = false
     @Published private(set) var opensAtLogin = false
     /// The setup guide stays until the first slide.
     @Published private(set) var isSetUp = UserDefaults.standard.bool(forKey: "isSetUp")
@@ -29,6 +30,7 @@ final class AppModel: ObservableObject {
         didSet {
             apply()
             followLevels()
+            if !isPanelOpen { isGivingAccess = false }
             if isPanelOpen { Task { opensAtLogin = await Self.isLoginItem() } }
         }
     }
@@ -63,6 +65,8 @@ final class AppModel: ObservableObject {
         }
         shortcuts = WindowShortcuts { [windows] in windows.perform($0) }
     }
+
+    var hasAccess: Bool { access == .full }
 
     var status: Status {
         if !hasAccess { .needsAccess } else if settings.isPaused { .paused } else { .ready }
@@ -152,15 +156,15 @@ final class AppModel: ObservableObject {
     // MARK: - Access
 
     /// Shows macOS's own dialog the first time, which also puts GlassEdge on the list in System Settings.
-    /// After that, opens the list directly.
+    /// After that, opens the list directly. Since macOS 27.3 there may be no dialog, so the list opens at once.
     func requestAccess() {
-        if hasAskedForAccess {
-            let list = "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"
-            NSWorkspace.shared.open(URL(string: list)!)
-        } else {
-            AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": true] as CFDictionary)
+        let isFirstTime = !hasAskedForAccess
+        if isFirstTime {
+            Access.request()
             hasAskedForAccess = true
         }
+        isGivingAccess = Access.isAddedByHand
+        if !isFirstTime || Access.isAddedByHand { NSWorkspace.shared.open(Access.list) }
     }
 
     /// Nothing official announces that this permission changed, so look now and then.
@@ -174,11 +178,14 @@ final class AppModel: ObservableObject {
     }
 
     private func checkAccess() {
-        let isTrusted = AXIsProcessTrusted()
-        guard isTrusted != hasAccess else { return }
-        hasAccess = isTrusted
+        let current = Access.current
+        guard current != access else { return }
+        access = current
         apply()
-        if isTrusted { onAccess?() }
+        if hasAccess {
+            isGivingAccess = false
+            onAccess?()
+        }
     }
 
     // MARK: - Open at login

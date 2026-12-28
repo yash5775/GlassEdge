@@ -19,9 +19,12 @@ struct MainView: View {
             if !model.hasAccess || !model.isSetUp {
                 SetupGuide(model: model)
             }
-            trackpad
-            tiles
-            sliders
+            // Nothing of this works before. The panel also stays open over System Settings then, so it's kept small.
+            if model.hasAccess {
+                trackpad
+                tiles
+                sliders
+            }
             footer
         }
         .padding(PanelView.margin)

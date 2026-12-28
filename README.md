@@ -53,7 +53,9 @@ Needs macOS 13 or later.
 
 1. [Download GlassEdge](https://github.com/yash5775/GlassEdge/releases/latest/download/GlassEdge.dmg), open the file and drag GlassEdge into Applications.
 2. Open it from Applications. macOS asks once if you are sure. Click **Open**.
-3. Click **Continue** and allow GlassEdge under **Privacy & Security › Accessibility**. It needs this to press the volume and brightness keys for you and to move windows.
+3. Let GlassEdge control your Mac. It needs this to press the volume and brightness keys for you and to move windows.
+   - **macOS 27.3 or later:** In **System Settings › Privacy & Security › System & App Protection Override**, click **+**, choose GlassEdge, then click **Override System Protections**. **Choose Apps** isn't enough.
+   - **Older macOS:** Click **Continue** in GlassEdge and switch it on under **Privacy & Security › Accessibility**.
 4. Slide one finger up the right edge of the trackpad.
 
 To build it yourself, run `scripts/make-app.sh` with Xcode installed and move `build/GlassEdge.app` to Applications. That copy is signed for your own Mac only. The download is signed with a Developer ID and notarized by Apple.

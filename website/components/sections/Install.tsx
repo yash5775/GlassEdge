@@ -18,8 +18,10 @@ export function Install() {
           </li>
           <li>
             <p>
-              Click <b>Continue</b> and allow GlassEdge in <b>Privacy &amp; Security › Accessibility</b>. It needs this
-              to press the volume and brightness keys for you and to move windows.
+              Let GlassEdge control your Mac. It needs this to press the volume and brightness keys for you and to move
+              windows. In <b>Privacy &amp; Security › System &amp; App Protection Override</b>, click <b>+</b>, choose
+              GlassEdge, then click <b>Override System Protections</b>. Before macOS 27.3, switch it on
+              in <b>Privacy &amp; Security › Accessibility</b>.
             </p>
           </li>
           <li>
