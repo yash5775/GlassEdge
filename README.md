@@ -2,9 +2,15 @@
 
 Control your Mac from the edges of the trackpad.
 
-**Website:** [glassedge.plyxs.in](https://glassedge.plyxs.in)
+**Website:** [glassedge.plyxs.in](https://glassedge.plyxs.in) · **Download:** [GlassEdge.dmg](https://github.com/yash5775/GlassEdge/releases/latest/download/GlassEdge.dmg)
 
-![Two pictures: the trackpad with a slider on its right edge, and the GlassEdge panel showing the volume](marketing/readme/volume.jpg)
+[![Control your Mac from the edge: a trackpad with thin lines along its edges, and the GlassEdge icon](marketing/readme/01-control.webp)](marketing/screenshots/light/GlassEdge-01.png)
+
+## The film
+
+<a href="https://glassedge.plyxs.in/#film"><picture><source media="(prefers-reduced-motion: reduce)" srcset="marketing/readme/film-still.webp"><img src="marketing/readme/film.webp" width="100%" alt="Short parts of the film: a finger slides up the right edge of the trackpad for volume, windows move into halves and quarters, and an app in the Dock shows its windows"></picture></a>
+
+[Watch the whole film](https://glassedge.plyxs.in/#film) (1 minute, with sound).
 
 ## Edges and corners
 
@@ -21,9 +27,11 @@ When you change the volume or brightness, macOS shows its own indicator. When yo
 
 Each edge has its own on and off button in the panel. Edges can also take two fingers instead of one. Left and right can be swapped, and so can top and bottom, in **Settings › Edges**.
 
-![Two pictures: a MacBook with a slider on the left edge of its trackpad, and the keyboard light slider](marketing/readme/brightness.jpg)
+<p><a href="marketing/screenshots/light/GlassEdge-02.png"><img src="marketing/readme/02-volume.webp" width="50%" alt="Volume on the right: a slider on the right edge of the trackpad, and the panel at 64% volume"></a><a href="marketing/screenshots/light/GlassEdge-03.png"><img src="marketing/readme/03-brightness.webp" width="50%" alt="Brightness on the left: a MacBook with a slider on the left edge of its trackpad"></a></p>
 
-![Two pictures: a song with buttons to skip, and the actions for the four corners](marketing/readme/media.jpg)
+<p><a href="marketing/screenshots/light/GlassEdge-04.png"><img src="marketing/readme/04-keyboard-light.webp" width="50%" alt="Keyboard light up top: the slider for the keyboard light at 50%"></a><a href="marketing/screenshots/light/GlassEdge-05.png"><img src="marketing/readme/05-skip-songs.webp" width="50%" alt="Skip songs from the bottom: a song, a record, and buttons for back, pause and next"></a></p>
+
+[![Double-tap a corner: a tap in the top right mutes the sound, and each corner has its own action](marketing/readme/06-corners.webp)](marketing/screenshots/light/GlassEdge-06.png)
 
 ## Windows and the Dock
 
@@ -41,11 +49,15 @@ Point at the top of a window, or at an app in the Dock, and swipe with two finge
 - The trackpad taps when a window finds a place. You can switch that off in **Settings › Windows**.
 - Keyboard shortcuts with ⌃⌥ and a key do the same, and thirds too. Switch them on in **Settings › Windows**.
 
-![Two pictures: a window that moves to the right half of the screen, and two windows resized together](marketing/readme/windows.jpg)
+[![Swipe windows into place: two fingers swipe right, and a window moves to the right half of the screen](marketing/readme/07-windows.webp)](marketing/screenshots/light/GlassEdge-07.png)
 
-![Two pictures: an app in the Dock with its windows, and the panel with the settings for the edges](marketing/readme/dock.jpg)
+<p><a href="marketing/screenshots/light/GlassEdge-08.png"><img src="marketing/readme/08-resize.webp" width="50%" alt="Resize two together: two windows side by side with one handle between them"></a><a href="marketing/screenshots/light/GlassEdge-09.png"><img src="marketing/readme/09-dock.webp" width="50%" alt="Swipe apps in the Dock: two fingers swipe up on Safari, and its three windows appear"></a></p>
+
+## Settings
 
 Click the menu bar icon to see and change everything.
+
+[![Every edge, your way: switches to swap the edges, and the panel with a button for each edge](marketing/readme/10-settings.webp)](marketing/screenshots/light/GlassEdge-10.png)
 
 ## Install
 
