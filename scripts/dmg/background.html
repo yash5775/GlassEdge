@@ -1,0 +1,35 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>The background of the install window</title>
+<!--
+  background.tiff is this page as a picture, at 1600 × 1000 points in normal and double size. Much larger than the
+  window, so that nothing white shows when somebody makes the window larger.
+  Finder writes the names below the icons in dark letters, also in dark mode. That's what the two light labels are for.
+-->
+<style>
+  @font-face { font-family: Inter; src: url(../../website/app/fonts/inter-latin-opsz-normal.woff2); font-weight: 100 900; }
+  @font-face { font-family: Newsreader; src: url(../../website/app/fonts/newsreader-latin-opsz-italic.woff2); font-style: italic; font-weight: 200 800; }
+  body { margin: 0; width: 1600px; height: 1000px; overflow: hidden; background: radial-gradient(900px 620px at 250px 520px, #1d3f3e, #101716 62%, #0c0f0f); -webkit-font-smoothing: antialiased; }
+  body > * { position: absolute; }
+  svg { left: 0; top: 0; }
+  h1 { left: 0; top: 69px; width: 640px; margin: 0; text-align: center; font: 550 30px/36px Inter; letter-spacing: -.045em; color: #f3f7f6; }
+  i { font: 400 1.13em/1 Newsreader; font-style: italic; letter-spacing: -.035em; }
+  .label { top: 282px; width: 104px; height: 24px; border-radius: 12px; background: #eef3f2; }
+</style>
+<svg width="1600" height="1000" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <defs>
+    <linearGradient id="band" gradientUnits="userSpaceOnUse" x1="0" y1="60" x2="600" y2="420"><stop stop-color="#5cc7bf" stop-opacity=".12"/><stop offset=".62" stop-color="#5cc7bf" stop-opacity=".25"/><stop offset="1" stop-color="#5cc7bf" stop-opacity=".13"/></linearGradient>
+  </defs>
+  <path id="line" stroke="url(#band)" stroke-width="54"/>
+  <path d="M280 220H359M347 208l12 12-12 12" stroke="#6fd3cb" stroke-width="3"/>
+</svg>
+<h1>Drag GlassEdge into <i>Applications</i></h1>
+<div class="label" style="left: 118px"></div>
+<div class="label" style="left: 418px"></div>
+<script>
+  // The line of the logo, with Apple's corner: it bends in slowly instead of starting as a circle.
+  // The numbers are the ones UIBezierPath uses for a continuous corner with radius 1.
+  const x = 595, y = 88, r = 112, p = (a, b) => `${x - a * r} ${y + b * r}`;
+  line.setAttribute('d', `M-40 ${y}H${x - 1.528665 * r}C${p(1.088493, 0)} ${p(.868407, 0)} ${p(.631494, .074911)}`
+    + `C${p(.372824, .16906)} ${p(.16906, .372824)} ${p(.074911, .631494)}C${p(0, .868407)} ${p(0, 1.088493)} ${p(0, 1.528665)}V1100`);
+</script>
