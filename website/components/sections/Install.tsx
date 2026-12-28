@@ -1,5 +1,4 @@
-import { GITHUB_URL } from '@/lib/site';
-import { Commands } from './Commands';
+import { DOWNLOAD_URL, GITHUB_URL } from '@/lib/site';
 
 export function Install() {
   return (
@@ -7,15 +6,15 @@ export function Install() {
       <h2 id="get-title">Put it on <br />your <i>Mac</i></h2>
       <div className="how">
         <p className="lead">
-          There is no ready-made download yet. You build GlassEdge yourself with Xcode, which is free in the App Store.
+          GlassEdge is free and needs macOS 13 or later. Apple has scanned it for malicious software.
         </p>
+        <p className="go"><a className="button main" href={DOWNLOAD_URL}>Download GlassEdge</a></p>
         <ol>
           <li>
-            <p>Open Terminal and run these three lines.</p>
-            <Commands lines={[`git clone ${GITHUB_URL}.git`, 'cd GlassEdge', 'scripts/make-app.sh']} />
+            <p>Open the downloaded file and drag GlassEdge into Applications.</p>
           </li>
           <li>
-            <p>Move <b>GlassEdge.app</b> from the <b>build</b> folder to Applications and open it.</p>
+            <p>Open GlassEdge from Applications. macOS asks once if you are sure. Click <b>Open</b>.</p>
           </li>
           <li>
             <p>
@@ -27,7 +26,7 @@ export function Install() {
             <p>Slide one finger up the right edge of the trackpad.</p>
           </li>
         </ol>
-        <p><a className="button main" href={GITHUB_URL}>Open GlassEdge on GitHub</a></p>
+        <p className="small">You can also <a href={GITHUB_URL}>read the code on GitHub</a> and build it yourself.</p>
       </div>
       <div className="know">
         <h3>Good to know</h3>

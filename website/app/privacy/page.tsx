@@ -69,7 +69,7 @@ export default function Privacy() {
       <section>
         <h2>GitHub</h2>
         <p>
-          The code and the problem reports are on GitHub, which has
+          The download, the code and the problem reports are on GitHub, which has
           its <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">own privacy statement</a>.
           Everybody can read what you write in a report there, so leave out anything private.
         </p>
