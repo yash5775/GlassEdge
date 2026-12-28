@@ -193,6 +193,23 @@ dt { font-weight: 600; } dd { margin: 0; color: var(--soft); }
 .know p + p { margin-top: .9rem; }
 .know p { color: var(--soft); max-width: 38em; } .know b { color: var(--ink); }
 
+/* ---- pages to read ---- */
+.article { display: grid; grid-template-columns: minmax(0, 42fr) minmax(0, 58fr); gap: clamp(28px, 5vw, 88px); align-items: start; padding-top: clamp(28px, 6vw, 88px); }
+.article h1 { font-size: clamp(2.7rem, 5vw, 5.2rem); }
+.article .lead { margin-top: 1.4rem; }
+.article .small { margin-top: 1rem; }
+.text { color: var(--soft); max-width: 44em; }
+.text b { color: var(--ink); }
+.text section { scroll-margin-top: 24px; }
+.text section + section { margin-top: 2.6rem; }
+.text h2 { margin-bottom: .6rem; font-size: 1.375rem; font-weight: 600; line-height: 1.3; letter-spacing: -.025em; color: var(--ink); }
+.text h2 + p { margin-top: 0; max-width: none; font-size: inherit; line-height: inherit; text-wrap: pretty; }
+.text p + p { margin-top: .9rem; }
+.text .pairs { margin-top: 1.1rem; }
+.text dt { padding-right: 14px; color: var(--ink); }
+.text ol { margin: 0; padding-left: 1.4em; }
+.text li + li { margin-top: .6rem; }
+
 /* ---- a page that isn't there ---- */
 .lost { min-height: 62svh; display: grid; align-content: center; justify-items: start; gap: 1.6rem; padding-block: 60px; }
 
@@ -230,7 +247,7 @@ footer a { display: inline-block; padding: 10px 0; margin-right: 22px; font-size
   .edges button span { font-size: 0; }
   .edges b { font-size: .8125rem; font-weight: 550; letter-spacing: -.01em; }
   .edges svg { color: var(--soft); }
-  .dock, .ways, .get { grid-template-columns: minmax(0, 1fr); }
+  .dock, .ways, .get, .article { grid-template-columns: minmax(0, 1fr); }
   .dock > img { grid-row: 2; margin: 0; }
   .know { grid-column: 1; }
   .facts { grid-template-columns: 1fr; }

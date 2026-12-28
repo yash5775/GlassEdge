@@ -4,6 +4,7 @@
   "installCommand": "cd website && npm ci",
   "buildCommand": "cd website && npm run build",
   "outputDirectory": "website/out",
+  "cleanUrls": true,
   "headers": [
     {
       "source": "/_next/static/(.*)",

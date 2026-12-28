@@ -32,7 +32,6 @@ export const metadata: Metadata = {
     siteName: 'GlassEdge',
     title: 'GlassEdge: control your Mac from the edge',
     description: 'Volume, brightness, keyboard light and music on the edges of your trackpad.',
-    url: '/',
   },
   twitter: { card: 'summary_large_image' },
 };

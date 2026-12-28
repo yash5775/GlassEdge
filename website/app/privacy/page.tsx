@@ -1,0 +1,87 @@
+import type { Metadata } from 'next';
+import Link from 'next/link';
+import { Article } from '@/components/sections/Article';
+import { AUTHOR, ISSUES_URL } from '@/lib/site';
+
+export const metadata: Metadata = {
+  title: 'Privacy',
+  description: 'GlassEdge collects nothing about you. What it needs to know stays on your Mac.',
+  alternates: { canonical: '/privacy' },
+};
+
+const LOOKS_AT = [
+  ['Trackpad', 'Where your fingers are, to find slides, taps and swipes. The same for a Magic Mouse, if you switch that on.'],
+  ['Pointer', 'Clicks, scrolling and movement, to swipe windows and to hold the pointer still while you slide.'],
+  ['Keyboard', 'When you last pressed a key, so your palm changes nothing while you type, and whether Fn, ⇧ or ⌥ is held down. It doesn’t see what you type. If you switch on the window shortcuts, macOS tells it when you press one of those.'],
+  ['Windows', 'Where windows and Dock icons are, how large they are, and which app they belong to. Not what is in them.'],
+  ['Music and video', 'Which app is playing, how long the song or video is, and where it is now. Not its name.'],
+  ['Sound and light', 'The volume, the brightness, the keyboard light, and whether the microphone is muted. It never listens to the microphone.'],
+];
+
+export default function Privacy() {
+  return (
+    <Article
+      title={<>Your data <br />stays <i>yours</i></>}
+      lead="GlassEdge collects nothing about you. What it needs to know stays on your Mac."
+      updated="28 December 2026"
+    >
+      <section>
+        <h2>The app</h2>
+        <p>
+          GlassEdge never connects to the internet. It has no account, no ads, no tracking and no crash reports, so
+          nothing about you or your Mac is sent to us or to anybody else.
+        </p>
+      </section>
+      <section>
+        <h2>What the app looks at</h2>
+        <p>To do its work, GlassEdge has to know a few things. It uses them in that moment and doesn’t keep them.</p>
+        <dl className="pairs">
+          {LOOKS_AT.map(([name, text]) => <div key={name}><dt>{name}</dt><dd>{text}</dd></div>)}
+        </dl>
+      </section>
+      <section>
+        <h2>What the app saves</h2>
+        <p>
+          Only your settings, in one small file on your Mac. You can delete it at any
+          time: <Link href="/support#remove">how to remove GlassEdge</Link>.
+        </p>
+      </section>
+      <section>
+        <h2>The Accessibility permission</h2>
+        <p>
+          macOS asks you before GlassEdge may press the volume and brightness keys for you and move windows. GlassEdge
+          uses the permission only for what you do on the trackpad or mouse and with its shortcuts. You can take it back
+          in <b>System Settings&nbsp;› Privacy &amp; Security&nbsp;› Accessibility</b>.
+        </p>
+      </section>
+      <section>
+        <h2>This website</h2>
+        <p>
+          This website sets no cookies and has no ads and no visitor statistics. Its fonts, pictures and film come from
+          the website itself.
+        </p>
+        <p>
+          It is hosted by Vercel. To send you a page and to keep the website safe, Vercel’s servers handle your IP
+          address, the page you ask for and basic facts about your browser. Read more in{' '}
+          <a href="https://vercel.com/legal/privacy-notice">Vercel’s privacy notice</a>.
+        </p>
+      </section>
+      <section>
+        <h2>GitHub</h2>
+        <p>
+          The code and the problem reports are on GitHub, which has
+          its <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">own privacy statement</a>.
+          Everybody can read what you write in a report there, so leave out anything private.
+        </p>
+      </section>
+      <section>
+        <h2>Changes and questions</h2>
+        <p>
+          If GlassEdge ever handles data in another way, this page will say so first, with a new date at the top.
+          GlassEdge and this website are made by <a href={AUTHOR.url}>{AUTHOR.name}</a>. If you have a
+          question, <a href={ISSUES_URL}>ask it on GitHub</a>.
+        </p>
+      </section>
+    </Article>
+  );
+}
