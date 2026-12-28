@@ -28,8 +28,14 @@ export default function Privacy() {
       <section>
         <h2>The app</h2>
         <p>
-          GlassEdge never connects to the internet. It has no account, no ads, no tracking and no crash reports, so
-          nothing about you or your Mac is sent to us or to anybody else.
+          GlassEdge has no account, no ads, no tracking and no crash reports. Nothing about you or what you do on your
+          Mac is sent to us or to anybody else.
+        </p>
+        <p>
+          From version 1.1.0 on, it goes online for one thing: once a day it asks GitHub if there is a newer GlassEdge,
+          and it downloads that when you click <b>Update</b>. GitHub then sees your IP address and the versions of
+          GlassEdge and macOS. You can switch this off
+          in <b>Settings&nbsp;› General&nbsp;› Check for updates</b>.
         </p>
       </section>
       <section>

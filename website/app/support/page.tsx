@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { Article } from '@/components/sections/Article';
 import { Commands } from '@/components/sections/Commands';
-import { ISSUES_URL } from '@/lib/site';
+import { DOWNLOAD_URL, ISSUES_URL } from '@/lib/site';
 
 export const metadata: Metadata = {
   title: 'Support',
@@ -49,6 +49,14 @@ export default function Support() {
         <p>
           The monitor has to support DDC/CI. Many have a switch for it in their own menu. In GlassEdge,{' '}
           <b>Settings&nbsp;› Displays&nbsp;› External monitors</b> has to be on, and the pointer has to be on that screen.
+        </p>
+      </section>
+      <section id="update">
+        <h2>Get a new version</h2>
+        <p>
+          When there is a new version, an <b>Update</b> button appears next to the settings button at the bottom of the
+          panel. Click it, and GlassEdge replaces itself and opens again. Version 1.0.0 can’t do this yet, so{' '}
+          <a href={DOWNLOAD_URL}>download the new version</a> once and drag it into Applications.
         </p>
       </section>
       <section id="remove">

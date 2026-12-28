@@ -58,6 +58,16 @@ Needs macOS 13 or later.
 
 To build it yourself, run `scripts/make-app.sh` with Xcode installed and move `build/GlassEdge.app` to Applications. That copy is signed for your own Mac only. The download is signed with a Developer ID and notarized by Apple.
 
+## Updates
+
+Once a day GlassEdge asks GitHub if there is a newer version. If there is, an **Update** button appears next to the settings button in the panel. You can switch this off in **Settings › General › Check for updates**.
+
+To publish a new version:
+
+1. Raise **Version** and **Build** in Xcode, under the GlassEdge target's **General** tab.
+2. Choose **Product › Archive**, then **Distribute App › Direct Distribution**, and wait until Xcode says "Ready to distribute".
+3. Run `scripts/release.sh "What is new in this version"`. It needs [uv](https://docs.astral.sh/uv/) and the [GitHub CLI](https://cli.github.com).
+
 ## Good to know
 
 - Apps can only control the player that macOS calls active. If a paused video has the controls while another one plays, GlassEdge says so and moves neither.

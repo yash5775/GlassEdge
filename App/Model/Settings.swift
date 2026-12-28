@@ -53,6 +53,7 @@ struct Settings: Codable, Equatable {
     // General
     var usesMagicMouse = false
     var appearance = Appearance.automatic
+    var checksForUpdates = true
 
     var edgeConfig: EdgeConfig {
         var config = EdgeConfig()

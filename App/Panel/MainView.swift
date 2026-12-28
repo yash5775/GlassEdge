@@ -137,6 +137,7 @@ struct MainView: View {
             Button { navigation.showsSettings = true } label: { FooterLabel(title: "Settings", symbol: "gearshape") }
                 .keyboardShortcut(",")
                 .help("Settings")
+            UpdateButton(updater: model.updater)
             Spacer()
             Menu {
                 Button(model.settings.isPaused ? "Resume GlassEdge" : "Pause GlassEdge") {
@@ -216,6 +217,36 @@ private struct Tile: View {
         .accessibilityValue(detail)
         .accessibilityAddTraits(.isButton)
         .accessibilityAction(.default, action)
+    }
+}
+
+/// Only there while there is a newer version.
+private struct UpdateButton: View {
+    @ObservedObject var updater: Updater
+
+    var body: some View {
+        Group {
+            switch updater.state {
+            case .none:
+                EmptyView()
+            case .available(let version):
+                Button("Update", action: updater.install)
+                    .buttonStyle(.borderedProminent)
+                    .help("Update to GlassEdge \(version)")
+            case .installing:
+                HStack(spacing: 6) {
+                    ProgressView().controlSize(.small)
+                    Text("Updating…").foregroundStyle(Color.detail)
+                }
+                .accessibilityElement(children: .combine)
+            case .failed:
+                Button("Download…", action: updater.openWebsite)
+                    .buttonStyle(.bordered)
+                    .help("GlassEdge couldn’t update itself. Get the new version from the website.")
+            }
+        }
+        .controlSize(.large)
+        .animation(.easeOut(duration: 0.15), value: updater.state)
     }
 }
 

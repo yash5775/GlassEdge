@@ -156,6 +156,7 @@ struct SettingsView: View {
             Toggle("Open at login", isOn: Binding { model.opensAtLogin } set: { model.setOpensAtLogin($0) })
                 .toggleStyle(.switch)
                 .controlSize(.mini)
+            toggle("Check for updates", "Asks GitHub once a day", $model.settings.checksForUpdates)
         }
     }
 

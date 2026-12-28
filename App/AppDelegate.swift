@@ -17,7 +17,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         model.onAccess = { icon.openPanel() }
         model.start()
 
-        if !model.hasAccess || !model.isSetUp {
+        if !model.hasAccess || !model.isSetUp || CommandLine.arguments.contains(Updater.updatedArgument) {
             // The icon needs a moment to find its place in the menu bar.
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { icon.openPanel() }
         }

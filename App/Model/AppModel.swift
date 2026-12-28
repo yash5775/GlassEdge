@@ -39,6 +39,7 @@ final class AppModel: ObservableObject {
     let levels = Levels()
     let microphone = Microphone()
     let touchMap = TouchMap()
+    let updater = Updater()
 
     private let nowPlaying = NowPlaying()
     private let edges: EdgeController
@@ -92,6 +93,7 @@ final class AppModel: ObservableObject {
     private func apply() {
         let isActive = status == .ready
         edges.settings = settings
+        updater.isEnabled = settings.checksForUpdates
 
         var input = TouchInput.Options()
         input.edges = settings.edgeConfig
