@@ -69,6 +69,23 @@ struct WindowLayoutTests {
         #expect(WindowLayout.fit(CGRect(x: 90, y: 90, width: 2000, height: 2000), in: area) == area.origin)
     }
 
+    @Test func `windows make room for a strip at the top`() {
+        let area = CGRect(x: 0, y: 32, width: 1470, height: 924), strip = CGRect(x: 531, y: 0, width: 408, height: 64)
+        func cleared(_ x: CGFloat, _ y: CGFloat, _ width: CGFloat, _ height: CGFloat) -> CGRect? {
+            WindowLayout.frame(CGRect(x: x, y: y, width: width, height: height), clearing: strip, in: area)
+        }
+        // One that fills the display gets lower, and keeps its lower edge.
+        #expect(cleared(0, 32, 1470, 924) == CGRect(x: 0, y: 64, width: 1470, height: 892))
+        // So does the upper half, or it would cover the lower one.
+        #expect(cleared(8, 40, 1454, 450) == CGRect(x: 8, y: 64, width: 1454, height: 426))
+        // A small one only moves.
+        #expect(cleared(400, 50, 600, 300) == CGRect(x: 400, y: 64, width: 600, height: 300))
+        // Beside it, below it, and on another display.
+        #expect(cleared(0, 40, 500, 500) == nil)
+        #expect(cleared(400, 64, 600, 300) == nil)
+        #expect(cleared(1470, 0, 1920, 1080) == nil)
+    }
+
     @Test func `a window that gets smaller stays under the pointer`() {
         let small = CGSize(width: 230, height: 320)
         let filled = frame(.fill)

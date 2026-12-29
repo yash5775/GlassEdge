@@ -7,10 +7,17 @@ final class LiveLyrics {
         var isEnabled = false
         var hasColors = true
         var isOnEveryDisplay = false
+        var makesRoom = true
     }
 
     /// Called when a line was clicked, with the time in the song where it starts.
     var onJump: ((Double, Playback) -> Void)?
+
+    /// Called with the places that windows should stay away from.
+    var onRoom: (([WindowRoom.Strip]) -> Void)? {
+        get { island.onRoom }
+        set { island.onRoom = newValue }
+    }
 
     /// Where the player was taken to. It says so itself only seconds later.
     var landing: Playback? {
@@ -48,8 +55,14 @@ final class LiveLyrics {
         guard options != self.options else { return }
         self.options = options
         island.isOnEveryDisplay = options.isOnEveryDisplay
+        island.makesRoom = options.makesRoom
         island.scene?.hasColors = options.hasColors
-        if options.isEnabled { soundChanged() } else { stop() }
+        if options.isEnabled {
+            soundChanged()
+        } else {
+            stop()
+            island.isTucked = false
+        }
     }
 
     /// Call this when sound starts or stops. Nothing runs while it's quiet.

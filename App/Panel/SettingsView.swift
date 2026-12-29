@@ -161,10 +161,17 @@ struct SettingsView: View {
                 "Show lyrics",
                 "The words of the song, in the notch. To find them, GlassEdge sends the song’s name to lrclib.net.",
                 $model.settings.showsLyrics,
-                legend: [("Click", "All words"), ("Scroll", "Look around in them"), ("Click a line", "Go to it")]
+                legend: [
+                    ("Click", "All words"), ("Click a line", "Go to it"),
+                    ("Push up", "Hide them"), ("Click the notch", "Show them again"),
+                ]
             )
             if model.settings.showsLyrics {
-                toggle("Cover colors", "A little of the cover’s colors behind the words", $model.settings.lyricsColors)
+                toggle("Cover colors", "The cover’s colors move softly behind the words, like in Apple Music", $model.settings.lyricsColors)
+                toggle(
+                    "Move windows below", "They go down a little, so that nothing is hidden behind the words",
+                    $model.settings.lyricsMakeRoom
+                )
                 toggle(
                     "On every display", "Displays without a notch show one line below the menu bar",
                     $model.settings.lyricsOnEveryDisplay

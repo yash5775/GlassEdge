@@ -85,6 +85,21 @@ public enum WindowLayout {
         )
     }
 
+    /// Where a window goes so that nothing of it is behind a strip at the top of a display. `nil` if it's fine
+    /// where it is.
+    ///
+    /// It moves down when there is room for it. Otherwise only its top does, and the window gets lower.
+    public static func frame(_ window: CGRect, clearing strip: CGRect, in area: CGRect) -> CGRect? {
+        guard window.minX < strip.maxX, window.maxX > strip.minX, window.minY < strip.maxY, window.maxY > strip.maxY
+        else { return nil }
+        var moved = window
+        moved.origin.y = strip.maxY.rounded(.up)
+        // The upper half of the display has a neighbor below it.
+        let isHalf = abs(window.height - area.height / 2) < 20
+        if isHalf || moved.maxY > area.maxY { moved.size.height = max(window.maxY - moved.minY, 100) }
+        return moved
+    }
+
     /// Where a window goes when it gets its old size back in the middle of a drag. Its top stays where it
     /// is, and the pointer stays over the same part of the title bar.
     /// - Parameter grab: How far from its left side the window was grabbed.

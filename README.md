@@ -38,9 +38,11 @@ Each edge has its own on and off button in the panel. For media, the slide and t
 Switch on **Settings › Lyrics**, play a song, and its words appear in the notch, like in Apple Music: the line that is sung now, lit up word by word, and the next one below it. When nobody sings, the notch is just the notch again.
 
 - Click the notch to see all words. Scroll to look around, and click a line to go to that part of the song.
+- To hide the words, push them up into the notch: with two fingers, or with the pointer. Or point at them, and click the small handle at the bottom. They stay away for the next songs too. Click the notch to get them back.
+- Nothing is hidden behind the words: windows go down a little while a song has some, and get their old size back afterwards. You can switch that off.
 - It works with Music, Spotify, music videos in a browser, and an iPhone that plays over AirPlay.
-- On a display without a notch, one line floats below the menu bar.
-- You can switch off the colors of the cover, and show the lyrics on every display.
+- On a display without a notch, one line floats below the menu bar. If you've hidden it, rest the pointer where it was, and click what appears.
+- The colors behind the words come from the cover, and move slowly. You can switch them off, and show the lyrics on every display.
 
 The words come from [LRCLIB](https://lrclib.net), a free collection that people write together. GlassEdge sends it the name of the song and who sings it, nothing else, and only while lyrics are switched on.
 

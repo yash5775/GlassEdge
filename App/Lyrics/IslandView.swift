@@ -9,6 +9,8 @@ struct LyricsScene: Equatable {
     var clock = SongClock()
     /// Whether the cover's colors are behind the words.
     var hasColors = true
+    /// Whether someone has put the words away, back into the notch.
+    var isTucked = false
 }
 
 /// The words that are sung, below the camera, and all of them after a click. While nobody sings, it's just the
@@ -29,8 +31,16 @@ final class IslandView: NSView {
 
     static let width: CGFloat = 560
 
+    /// How much of the display the words take while they're sung.
+    var wordsSize: CGSize {
+        let shape = look.place(for: .words, isSwollen: false).shape
+        return CGSize(width: shape.width, height: shape.height)
+    }
+
     /// Called with the start of a line that was clicked.
     var onSeek: ((Double) -> Void)?
+    /// Called when the words are put away, and when they're wanted back.
+    var onTuck: ((Bool) -> Void)?
 
     private let look: IslandLook
     private var scene: LyricsScene?
@@ -38,8 +48,27 @@ final class IslandView: NSView {
     private var isPointedAt = false
     private var isPageOpen = false
     private var isCalm = false
+    /// Where the click that is going on began, and whether it has become a drag.
+    private var press: (start: CGPoint, isDrag: Bool)?
+    /// Whether the pointer is so close to the handle that a click would use it.
+    private var isAtHandle = false
     private var turning: Task<Void, Never>?
     private var closing: Task<Void, Never>?
+    private var pointing: Task<Void, Never>?
+
+    /// What two fingers have been doing since they touched the trackpad.
+    private enum Swipe {
+        /// They scroll through the words.
+        case list
+        /// They pull the island up or down, by this much so far. Down is positive.
+        case island(CGFloat)
+        /// They've already done something. The rest of the movement does nothing.
+        case done
+    }
+
+    private var swipe = Swipe.list
+    /// How far the island is pushed back into the notch. 1 is all the way.
+    private var push: CGFloat = 0
 
     /// Long lines are broken here, so that they fit below the notch.
     private var rowTrack: Track?
@@ -57,9 +86,11 @@ final class IslandView: NSView {
     private let body = CALayer()
     private let outline = CAShapeLayer()
     private let colors = CALayer()
+    private let light = CoverLight(size: CGSize(width: IslandView.width, height: 344))
     private let shade = CAGradientLayer()
     private let cover = CALayer()
     private let bars = CALayer()
+    private let handle = CAShapeLayer()
     private let rowBox = CALayer()
     private let page = CALayer()
     private let pageBox = CALayer()
@@ -77,6 +108,16 @@ final class IslandView: NSView {
         setAccessibilityElement(true)
         setAccessibilityRole(.staticText)
         setAccessibilityLabel("Lyrics")
+        setAccessibilityCustomActions([
+            NSAccessibilityCustomAction(name: "Show all words") { [weak self] in
+                self?.open()
+                return true
+            },
+            NSAccessibilityCustomAction(name: "Hide lyrics") { [weak self] in
+                self?.onTuck?(true)
+                return true
+            },
+        ])
     }
 
     @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
@@ -99,6 +140,7 @@ final class IslandView: NSView {
             artist.string = new.song.artist
             isPageOpen = false
         }
+        if new.isTucked { isPageOpen = false }
         if new.cover != old?.cover, let picture = new.cover { show(picture, isFirst: old?.cover == nil) }
         if new.lyrics != old?.lyrics {
             clearLines()
@@ -121,7 +163,8 @@ final class IslandView: NSView {
         let current = track?.turns.last { $0.time <= position }?.line
         let isPlaying = scene.map { $0.clock.rate > 0 } ?? false
 
-        let next: IslandLook.Stage = scene == nil ? .hidden : isPageOpen ? .page : isPlaying && current != nil ? .words : .hidden
+        let hasWords = isPlaying && current != nil && scene?.isTucked == false
+        let next: IslandLook.Stage = scene == nil ? .hidden : isPageOpen ? .page : hasWords ? .words : .hidden
         let wasOnStage = stage == next
         if next == .words, let current { showRow(current, isMoving: wasOnStage) }
         if next == .page { showPage(at: position, current, isMoving: wasOnStage) }
@@ -140,47 +183,62 @@ final class IslandView: NSView {
     private func go(to next: IslandLook.Stage) {
         let old = stage
         stage = next
-        if next == .hidden { isPointedAt = false }
-        let place = look.place(for: next, isSwollen: isPointedAt && next == .words)
-        let move: Motion = isCalm ? .none
+        if old != next { isAtHandle = false }
+        if next == .hidden, old != .hidden { isPointedAt = isPointedAt && look.hasNotch && isPointerInNotch }
+        var place = look.place(for: next, isSwollen: isPointedAt && next != .page)
+        if push > 0 { place = place.mixed(with: look.place(for: .hidden, isSwollen: false), by: push) }
+        let clarity = max(1 - push * 1.6, 0)
+        // It sticks to the fingers while they push it.
+        let move: Motion = isCalm || push > 0 ? .none
             : next != .hidden ? .spring(response: 0.42, damping: 0.8) : .spring(response: 0.38, damping: 1)
         outline.set("path", to: place.shape.path(from: CGPoint(x: Self.width / 2, y: 0)), move)
-        body.set("opacity", to: Float(next == .hidden && !look.hasNotch ? 0 : 1), .ease(0.2))
+        func fade(_ seconds: Double, after delay: Double = 0) -> Motion { push > 0 ? .none : .ease(seconds, delay: delay) }
+        // Where there is no notch, pointing at the place shows something that can be clicked.
+        let isSeen = next != .hidden || !look.hasNotch && isPointedAt
+        body.set("opacity", to: Float(isSeen || look.hasNotch ? 1 : 0), .ease(0.2))
         for (layer, spot) in [(cover, place.cover), (bars, place.bars)] {
             layer.set("position", to: NSValue(point: spot.origin), move)
             layer.set("transform.scale", to: spot.scale, move)
-            layer.set("opacity", to: Float(next == .hidden ? 0 : 1), .ease(0.2))
+            layer.set("opacity", to: Float(isSeen ? clarity : 0), fade(0.2))
         }
+        handle.set("position", to: NSValue(point: place.handle), move)
+        showHandle()
 
         let hasColors = scene?.hasColors == true && scene?.cover != nil && next != .hidden
             && !NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast
-        colors.set("opacity", to: Float(hasColors ? 1 : 0), .ease(hasColors ? 0.5 : 0.2))
+        colors.set("opacity", to: Float(hasColors ? clarity : 0), fade(hasColors ? 0.5 : 0.2))
         if hasColors { shade.set("colors", to: look.shade(for: next), old == .hidden ? .none : .ease(0.5)) }
-        turnColors(hasColors && !isCalm)
+        light.set(isShown: hasColors, isTurning: !isCalm)
         moveBars(next != .hidden && (scene?.clock.rate ?? 0) > 0 && !isCalm)
 
-        rowBox.set("opacity", to: Float(next == .words ? 1 : 0), next == .words ? .ease(0.22, delay: 0.13) : .ease(0.11))
-        page.set("opacity", to: Float(next == .page ? 1 : 0), next == .page ? .ease(0.24, delay: 0.09) : .ease(0.12))
+        // The words grow and shrink with the island, so that they stay between the cover and the bars.
+        for (box, home) in [(rowBox, IslandLook.Stage.words), (page, .page)] {
+            let width = look.place(for: home, isSwollen: false).shape.width
+            box.set("transform.scale", to: min(place.shape.width / width, 1), move)
+        }
+        // The handle comes up to the words, so they have to be gone by then.
+        rowBox.set("opacity", to: Float(next == .words ? max(1 - push * 2.8, 0) : 0), next == .words ? fade(0.22, after: 0.13) : .ease(0.11))
+        page.set("opacity", to: Float(next == .page ? clarity : 0), next == .page ? fade(0.24, after: 0.09) : .ease(0.12))
         if old != next { updateTrackingAreas() }
     }
 
-    private func turnColors(_ isTurning: Bool) {
-        for (layer, glow) in zip(colors.sublayers ?? [], Cover.Glow.all) {
-            guard isTurning else {
-                layer.removeAnimation(forKey: "turn")
-                continue
-            }
-            guard layer.animation(forKey: "turn") == nil else { continue }
-            let turn = CABasicAnimation(keyPath: "transform.rotation")
-            turn.fromValue = 0
-            turn.toValue = glow.seconds > 0 ? 2 * Double.pi : -2 * Double.pi
-            turn.duration = abs(glow.seconds)
-            turn.timeOffset = 17
-            turn.repeatCount = .infinity
-            // It's too slow for anyone to see more, and this saves energy.
-            turn.preferredFrameRateRange = CAFrameRateRange(minimum: 8, maximum: 30, preferred: 15)
-            layer.add(turn, forKey: "turn")
-        }
+    /// The handle to push the words away with. It's a plain line at first, and an arrow when it can be clicked.
+    private func showHandle() {
+        let isShown = isPointedAt && stage != .hidden || push > 0
+        let isArrow = isShown && (isAtHandle || push > 0)
+        handle.set("path", to: isArrow ? Self.arrow : Self.line, isCalm ? .none : .spring(response: 0.3, damping: 0.8))
+        let brightness = isArrow ? 0.9 * min((1 - push) * 2.5, 1) : 0.4
+        handle.set("opacity", to: Float(isShown ? brightness : 0), .ease(0.15))
+    }
+
+    private static let line = handle(width: 32, rise: 0), arrow = handle(width: 24, rise: 6)
+
+    private static func handle(width: CGFloat, rise: CGFloat) -> CGPath {
+        let path = CGMutablePath()
+        path.addLines(between: [
+            CGPoint(x: -width / 2, y: rise / 2), CGPoint(x: 0, y: -rise / 2), CGPoint(x: width / 2, y: rise / 2),
+        ])
+        return path
     }
 
     private func moveBars(_ isMoving: Bool) {
@@ -204,9 +262,7 @@ final class IslandView: NSView {
 
     private func show(_ picture: Cover, isFirst: Bool) {
         cover.set("contents", to: picture.image, isFirst ? .none : .ease(0.3))
-        for (layer, glow) in zip(colors.sublayers ?? [], picture.glows) {
-            layer.set("contents", to: glow, isFirst ? .none : .ease(0.8))
-        }
+        light.show(picture)
         bars.sublayers?.forEach { $0.set("backgroundColor", to: picture.tint, .ease(0.3)) }
     }
 
@@ -245,17 +301,16 @@ final class IslandView: NSView {
         return row
     }
 
-    /// - Parameter away: 0 for the line that is sung, 1 for the next one.
+    /// - Parameter away: 0 for the line that is sung, 1 for the next one, 2 for where that one comes from.
     private func place(_ row: LyricLine, away: Int, isMoving: Bool) {
         let fit = min(1, look.rowRoom / row.layout.size.width)
-        let y = away < 0 ? look.rowTop - 24 : away == 0 ? look.rowTop : away == 1 ? look.nextTop : look.nextTop + 26
+        let y = away < 0 ? look.rowTop - 22 : away == 0 ? look.rowTop : look.nextTop + CGFloat(away - 1) * 20
         let move = isMoving ? roll(after: away > 0 ? 0.05 : 0) : .none
         // Without the movement, a line that is over would only be in the way while it fades.
         let fade: Motion = isMoving && !(isCalm && away < 0) ? .ease(0.28) : .none
-        let isShown = away == 0 || away == 1 && look.showsNext
         row.layer.set("position", to: NSValue(point: CGPoint(x: rowBox.bounds.midX, y: y)), move)
-        row.layer.set("transform.scale", to: fit * (away > 0 && look.showsNext ? 0.8 : 1), move)
-        row.layer.set("opacity", to: Float(isShown ? 1 : 0), fade)
+        row.layer.set("transform.scale", to: fit * (away > 0 ? look.nextScale : 1), move)
+        row.layer.set("opacity", to: Float(away == 0 || away == 1 && look.showsNext ? 1 : 0), fade)
         row.setSharp(away <= 0, fade)
     }
 
@@ -327,37 +382,71 @@ final class IslandView: NSView {
     override var isFlipped: Bool { true }
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 
-    private var shape: IslandShape { look.place(for: stage, isSwollen: false).shape }
+    private var shape: IslandShape { look.place(for: stage, isSwollen: isPointedAt && stage != .page).shape }
 
     private func contains(_ point: CGPoint) -> Bool {
         outline.path?.contains(point) ?? false
     }
 
-    /// A click on the notch opens the page too, even while nobody sings.
+    private var isPointerInNotch: Bool {
+        guard let window else { return false }
+        let point = convert(window.mouseLocationOutsideOfEventStream, from: nil)
+        return look.place(for: .hidden, isSwollen: false).shape.path(from: CGPoint(x: Self.width / 2, y: 0)).contains(point)
+    }
+
+    /// A click on the notch opens the page too, even while nobody sings or the words are put away.
     override func hitTest(_ point: NSPoint) -> NSView? {
-        guard stage != .hidden || look.hasNotch else { return nil }
+        guard stage != .hidden || look.hasNotch || isPointedAt else { return nil }
         return contains(convert(point, from: superview)) ? self : nil
     }
 
     override func updateTrackingAreas() {
         super.updateTrackingAreas()
         trackingAreas.forEach(removeTrackingArea)
-        guard stage != .hidden else { return }
         let area = CGRect(x: (Self.width - shape.width) / 2, y: 0, width: shape.width, height: shape.height)
-        addTrackingArea(NSTrackingArea(rect: area, options: [.mouseEnteredAndExited, .activeAlways], owner: self))
+        addTrackingArea(NSTrackingArea(
+            rect: area, options: [.mouseEnteredAndExited, .mouseMoved, .activeAlways], owner: self
+        ))
     }
 
     override func mouseEntered(with event: NSEvent) {
         closing?.cancel()
-        isPointedAt = true
+        pointing?.cancel()
+        guard stage == .hidden, !look.hasNotch else { return setPointedAt(true) }
+        // There is nothing to see here, and a window may be behind it. The pointer has to rest where the words were.
+        guard scene?.isTucked == true else { return }
+        pointing = Task {
+            try? await Task.sleep(for: .seconds(0.6))
+            if !Task.isCancelled { setPointedAt(true) }
+        }
+    }
+
+    private func setPointedAt(_ isPointedAt: Bool) {
+        guard isPointedAt != self.isPointedAt else { return }
+        self.isPointedAt = isPointedAt
+        if !isPointedAt { isAtHandle = false }
         go(to: stage)
+        updateTrackingAreas()
+    }
+
+    override func mouseMoved(with event: NSEvent) {
+        let isAtHandle = isAtHandle(convert(event.locationInWindow, from: nil))
+        guard isAtHandle != self.isAtHandle else { return }
+        self.isAtHandle = isAtHandle
+        showHandle()
+    }
+
+    /// The handle is thin, so everything around it counts as well.
+    private func isAtHandle(_ point: CGPoint) -> Bool {
+        guard isPointedAt, stage != .hidden, contains(point) else { return false }
+        return abs(point.x - Self.width / 2) < 70 && point.y > shape.height - (stage == .page ? 26 : 16)
     }
 
     override func mouseExited(with event: NSEvent) {
+        pointing?.cancel()
         // The shape has just grown or shrunk, and the pointer is still in it.
         guard let window, !contains(convert(window.mouseLocationOutsideOfEventStream, from: nil)) else { return }
-        isPointedAt = false
-        go(to: stage)
+        setPointedAt(false)
         guard isPageOpen else { return }
         closing = Task {
             try? await Task.sleep(for: .seconds(0.7))
@@ -367,8 +456,36 @@ final class IslandView: NSView {
 
     override func mouseDown(with event: NSEvent) {
         let point = convert(event.locationInWindow, from: nil)
-        guard contains(point) else { return }
-        guard isPageOpen, pageBox.frame.contains(point) else { return setPageOpen(!isPageOpen) }
+        press = contains(point) ? (point, false) : nil
+    }
+
+    /// The island can be pushed with the pointer too.
+    override func mouseDragged(with event: NSEvent) {
+        guard let press else { return }
+        let distance = convert(event.locationInWindow, from: nil).y - press.start.y
+        guard press.isDrag || abs(distance) > 4 else { return }
+        self.press?.isDrag = true
+        pull(by: distance)
+        if push == 0, isPageOpen, distance > 0 { self.press = nil }
+    }
+
+    override func mouseUp(with event: NSEvent) {
+        guard let press else { return }
+        self.press = nil
+        if press.isDrag {
+            letGo(at: convert(event.locationInWindow, from: nil).y - press.start.y)
+        } else {
+            click(at: press.start)
+        }
+    }
+
+    private func click(at point: CGPoint) {
+        if isAtHandle(point) {
+            onTuck?(true)
+            return
+        }
+        guard isPageOpen else { return open() }
+        guard pageBox.frame.contains(point) else { return setPageOpen(false) }
         let inBox = CGPoint(x: point.x - pageBox.frame.minX, y: point.y - pageBox.frame.minY)
         let hit = pageLines.first { $0.value.layer.frame.insetBy(dx: 0, dy: -Self.pageGap / 2).contains(inBox) }
         guard let line = hit?.value.line else { return }
@@ -376,7 +493,63 @@ final class IslandView: NSView {
         onSeek?(max(line.start - 0.05, 0))
     }
 
+    /// Opens the page, also when the words were put away.
+    private func open() {
+        guard pageTrack != nil else { return }
+        if scene?.isTucked == true { onTuck?(false) }
+        setPageOpen(true)
+    }
+
+    /// Pushes the island back into the notch, or pulls the page out of it. Down is positive.
+    private func pull(by distance: CGFloat) {
+        if distance > Self.far, !isPageOpen {
+            push = 0
+            open()
+        } else if stage != .hidden, !isCalm {
+            let way = shape.height - look.place(for: .hidden, isSwollen: false).shape.height
+            // It never goes all the way by itself, so that it's still clear what the fingers hold.
+            push = min(max(-distance, 0) / min(way, 150), 0.85)
+            go(to: stage)
+        }
+    }
+
+    private func letGo(at distance: CGFloat) {
+        push = 0
+        if -distance > Self.far, stage != .hidden { onTuck?(true) } else { go(to: stage) }
+    }
+
+    /// How far it has to be pushed or pulled. Less is easily an accident.
+    private static let far: CGFloat = 22
+
     override func scrollWheel(with event: NSEvent) {
+        if event.phase.contains(.began) {
+            let point = convert(event.locationInWindow, from: nil)
+            swipe = isPageOpen && pageBox.frame.contains(point) ? .list : .island(0)
+        } else if event.phase.isEmpty, event.momentumPhase.isEmpty {
+            swipe = .list  // the wheel of a mouse
+        }
+        switch swipe {
+        case .list: browse(event)
+        case .island(let start):
+            // "Natural" scrolling moves with the fingers. Otherwise it runs against them.
+            let distance = start + (event.isDirectionInvertedFromDevice ? 1 : -1) * event.scrollingDeltaY
+            swipe = .island(distance)
+            if event.phase.contains(.ended) {
+                swipe = .done
+                letGo(at: distance)
+            } else if event.phase.contains(.cancelled) {
+                swipe = .done
+                letGo(at: 0)
+            } else {
+                let wasOpen = isPageOpen
+                pull(by: distance)
+                if isPageOpen, !wasOpen { swipe = .done }
+            }
+        case .done: break
+        }
+    }
+
+    private func browse(_ event: NSEvent) {
         guard isPageOpen, event.scrollingDeltaY != 0, let last = pageTops.last else { return }
         let step = event.hasPreciseScrollingDeltas ? event.scrollingDeltaY : event.scrollingDeltaY * 12
         let start = scroll ?? 0
@@ -418,15 +591,9 @@ final class IslandView: NSView {
 
         colors.frame = bounds
         colors.opacity = 0
-        for glow in Cover.Glow.all {
-            let layer = CALayer()
-            layer.frame = CGRect(origin: glow.origin, size: CGSize(width: glow.size, height: glow.size))
-                .insetBy(dx: -Cover.Glow.margin, dy: -Cover.Glow.margin)
-            layer.opacity = glow.opacity
-            colors.addSublayer(layer)
-        }
+        colors.addSublayer(light.layer)
         shade.frame = bounds
-        shade.locations = [(look.top + 8) / bounds.height, (look.top + 84) / bounds.height].map { $0 as NSNumber }
+        shade.locations = IslandLook.shadeSteps.map { ((look.top + IslandLook.shadeStart + $0 * IslandLook.shadeDepth) / bounds.height) as NSNumber }
         colors.addSublayer(shade)
         body.addSublayer(colors)
 
@@ -452,19 +619,28 @@ final class IslandView: NSView {
         }
         body.addSublayer(bars)
 
+        handle.path = Self.line
+        handle.fillColor = nil
+        handle.strokeColor = .white
+        handle.lineWidth = 4
+        handle.lineCap = .round
+        handle.lineJoin = .round
+        handle.opacity = 0
         // Otherwise a picture of the old lines would stay and fade out whenever a line comes or goes.
         for box in [rowBox, pageBox] { box.actions = ["sublayers": NSNull()] }
+        rowBox.anchorPoint = CGPoint(x: 0.5, y: 0)
         rowBox.frame = look.rowBox
         rowBox.masksToBounds = true
         rowBox.opacity = 0
         body.addSublayer(rowBox)
 
+        page.anchorPoint = CGPoint(x: 0.5, y: 0)
         page.frame = bounds
         page.opacity = 0
         for (layer, y, size, weight, opacity) in [
             (title, 18, 16, NSFont.Weight.semibold, 1), (artist, 39, 14, .regular, 0.72),
         ] as [(CATextLayer, CGFloat, CGFloat, NSFont.Weight, CGFloat)] {
-            layer.frame = CGRect(x: 136, y: look.top + y, width: 316, height: size + 5)
+            layer.frame = CGRect(x: 136, y: look.top + y, width: 288, height: size + 5)
             layer.font = NSFont.systemFont(ofSize: size, weight: weight)
             layer.fontSize = size
             layer.foregroundColor = CGColor(gray: 1, alpha: opacity)
@@ -481,6 +657,7 @@ final class IslandView: NSView {
         pageBox.mask = fade
         page.addSublayer(pageBox)
         body.addSublayer(page)
+        body.addSublayer(handle)
         go(to: .hidden)
     }
 }

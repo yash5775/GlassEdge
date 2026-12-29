@@ -79,6 +79,7 @@ final class AppModel: ObservableObject {
         nowPlaying.onSoundChange = { [lyrics] in lyrics.soundChanged() }
         nowPlaying.onLanding = { [lyrics] in lyrics.landing = $0 }
         lyrics.onJump = { [nowPlaying] in nowPlaying.jump(to: $0, in: $1) }
+        lyrics.onRoom = { [room = windows.room] in room.keepFree($0) }
         nowPlaying.observe()
         devices = DeviceWatcher { TouchInput.shared.reattach() }
         edges.onEvent = { [weak self] in self?.didHandle($0) }
@@ -95,6 +96,11 @@ final class AppModel: ObservableObject {
 
         watchAccess()
         apply()
+    }
+
+    /// Puts everything back that would stay changed after GlassEdge has quit.
+    func stop() {
+        windows.room.giveUp()
     }
 
     /// Passes the settings on to everything that depends on them.

@@ -5,8 +5,26 @@ final class Island {
     /// Called with the time in the song where a line starts that was clicked.
     var onSeek: ((Double) -> Void)?
 
+    /// Called with the places that windows should stay away from, because the words are there.
+    var onRoom: (([WindowRoom.Strip]) -> Void)?
+
     var isOnEveryDisplay = false {
         didSet { if isOnEveryDisplay != oldValue, scene != nil { arrange() } }
+    }
+
+    /// Whether windows should make room for the words.
+    var makesRoom = true {
+        didSet { if makesRoom != oldValue { makeRoom() } }
+    }
+
+    /// Whether the words are put away. That's true for every display, and for the next songs too, until someone
+    /// clicks the notch.
+    var isTucked = false {
+        didSet {
+            guard isTucked != oldValue else { return }
+            panels.values.forEach { $0.show(shown) }
+            makeRoom()
+        }
     }
 
     /// The song that is playing. It's only shown once its words are known.
@@ -15,12 +33,18 @@ final class Island {
             guard scene != oldValue else { return }
             if oldValue == nil { arrange() }
             panels.values.forEach { $0.show(shown) }
+            if scene?.lyrics != oldValue?.lyrics { makeRoom() }
         }
     }
 
-    private var shown: LyricsScene? { scene?.lyrics == nil ? nil : scene }
+    private var shown: LyricsScene? {
+        guard var shown = scene, shown.lyrics != nil else { return nil }
+        shown.isTucked = isTucked
+        return shown
+    }
 
     private var panels: [CGDirectDisplayID: IslandPanel] = [:]
+    private var leaving: Task<Void, Never>?
 
     init() {
         NotificationCenter.default.addObserver(
@@ -36,12 +60,33 @@ final class Island {
         for screen in chosen {
             let panel = panels[screen.id].flatMap { $0.fits(screen) ? $0 : nil } ?? IslandPanel(on: screen)
             panel.view.onSeek = { [weak self] in self?.onSeek?($0) }
+            panel.view.onTuck = { [weak self] in self?.isTucked = $0 }
             panel.place(on: screen)
             panel.show(shown)
             kept[screen.id] = panel
         }
         for (id, panel) in panels where kept[id] !== panel { panel.orderOut(nil) }
         panels = kept
+        makeRoom()
+    }
+
+    /// Asks windows to make room for as long as a song with words plays. Not only while someone sings, or they
+    /// would move again and again.
+    private func makeRoom() {
+        leaving?.cancel()
+        guard makesRoom, !isTucked else {
+            onRoom?([])
+            return
+        }
+        guard shown == nil else {
+            onRoom?(panels.values.map(\.strip).sorted { $0.frame.minX < $1.frame.minX })
+            return
+        }
+        // The next song may have words too.
+        leaving = Task {
+            try? await Task.sleep(for: .seconds(4))
+            if !Task.isCancelled { onRoom?([]) }
+        }
     }
 }
 
@@ -77,6 +122,13 @@ private final class IslandPanel: NSPanel {
 
     func fits(_ screen: NSScreen) -> Bool {
         notch == screen.notch?.size && scale == screen.backingScaleFactor
+    }
+
+    /// Where the words are, with a little space below them.
+    var strip: WindowRoom.Strip {
+        let size = view.wordsSize
+        let place = NSRect(x: frame.midX - size.width / 2, y: frame.maxY - size.height - 4, width: size.width, height: size.height + 4)
+        return WindowRoom.Strip(frame: Display.flip(place), area: Display.flip(screen?.visibleFrame ?? frame))
     }
 
     func place(on screen: NSScreen) {

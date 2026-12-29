@@ -20,6 +20,27 @@ struct IslandLook {
         var shape: IslandShape
         var cover: Spot
         var bars: Spot
+
+        /// The middle of the handle at the lower edge.
+        var handle: CGPoint { CGPoint(x: IslandView.width / 2, y: shape.height - 7.5) }
+
+        /// Something on the way to another place. 0 is still here, 1 is there.
+        func mixed(with other: Place, by share: CGFloat) -> Place {
+            func mix(_ one: CGFloat, _ two: CGFloat) -> CGFloat { one + (two - one) * share }
+            func mix(_ one: Spot, _ two: Spot) -> Spot {
+                Spot(
+                    origin: CGPoint(x: mix(one.origin.x, two.origin.x), y: mix(one.origin.y, two.origin.y)),
+                    scale: mix(one.scale, two.scale)
+                )
+            }
+            return Place(
+                shape: IslandShape(
+                    width: mix(shape.width, other.shape.width), height: mix(shape.height, other.shape.height),
+                    radius: mix(shape.radius, other.shape.radius), ear: mix(shape.ear, other.shape.ear)
+                ),
+                cover: mix(cover, other.cover), bars: mix(bars, other.bars)
+            )
+        }
     }
 
     /// `nil` for displays without one.
@@ -34,12 +55,13 @@ struct IslandLook {
 
     // MARK: - Shapes
 
-    /// - Parameter isSwollen: Whether the pointer is on it. It grows a little then, to show that it can be clicked.
+    /// - Parameter isSwollen: Whether the pointer is on it. It grows a little then, to show that it can be clicked,
+    ///   and to make room for the handle below the words.
     func place(for stage: Stage, isSwollen: Bool) -> Place {
         var place = notch.map { aroundNotch(of: $0, for: stage) } ?? floating(for: stage)
         if isSwollen {
             place.shape.width += 10
-            place.shape.height += 3
+            place.shape.height += stage == .words ? 11 : 3
             if !hasNotch { place.shape.radius += 1.5 }
         }
         return place
@@ -58,6 +80,8 @@ struct IslandLook {
     }
 
     private static let growth = 0.55
+    /// Below the notch: just enough for two lines, so that the island takes little of the display.
+    private static let wordsHeight: CGFloat = 38
 
     private func aroundNotch(of notch: CGSize, for stage: Stage) -> Place {
         let middle = IslandView.width / 2
@@ -73,9 +97,9 @@ struct IslandLook {
             let (cover, bars) = besideCamera(notch.width, inset: 8)
             return Place(shape: shape(notch.width, notch.height, around: notch), cover: cover, bars: bars)
         case .words:
-            let width = max(408, notch.width + 106)
+            let width = max(350, notch.width + 106)
             let (cover, bars) = besideCamera(width, inset: 14)
-            return Place(shape: shape(width, notch.height + 72, around: notch), cover: cover, bars: bars)
+            return Place(shape: shape(width, notch.height + Self.wordsHeight, around: notch), cover: cover, bars: bars)
         case .page:
             return page(shape(460, notch.height + 306, around: notch))
         }
@@ -90,8 +114,8 @@ struct IslandLook {
             )
         case .words:
             Place(
-                shape: IslandShape(width: 400, height: 44, radius: 22),
-                cover: Spot(origin: CGPoint(x: 92, y: 10), scale: 24 / 52), bars: Spot(origin: CGPoint(x: 446, y: 14))
+                shape: IslandShape(width: 400, height: 36, radius: 18),
+                cover: Spot(origin: CGPoint(x: 90, y: 8), scale: Self.small), bars: Spot(origin: CGPoint(x: 448, y: 10))
             )
         case .page: page(IslandShape(width: 460, height: top + 306, radius: 30))
         }
@@ -104,21 +128,26 @@ struct IslandLook {
         )
     }
 
-    /// What lies over the colors, from top to bottom. Around the camera it stays black, as the Dynamic Island
-    /// does, and the colors begin below it. The page has the most words, so it's the darkest.
+    /// What lies over the colors: around the camera it stays black, like the notch itself, and the colors rise out
+    /// of it. Many small steps make a slope without a visible beginning or end.
     func shade(for stage: Stage) -> [CGColor] {
-        let bottom = switch (stage, hasNotch) {
-        case (.page, true): 0.51
-        case (.page, false): 0.64
-        default: hasNotch ? 0.25 : 0.45
+        guard hasNotch else { return Self.shadeSteps.map { _ in .clear } }
+        let depth: CGFloat = stage == .page ? Self.shadeDepth : Self.wordsHeight + 14
+        return Self.shadeSteps.map { step in
+            let share = min(step * Self.shadeDepth / depth, 1)
+            return CGColor(gray: 0, alpha: 1 - share * share * (3 - 2 * share))
         }
-        return [CGColor(gray: 0, alpha: hasNotch ? 1 : bottom), CGColor(gray: 0, alpha: bottom)]
     }
+
+    /// Where the slope begins, from the lower edge of the camera, and how long it can be.
+    static let shadeStart: CGFloat = -12
+    static let shadeDepth: CGFloat = 104
+    static let shadeSteps: [CGFloat] = (0...16).map { CGFloat($0) / 16 }
 
     // MARK: - Words
 
     var rowStyle: LyricStyle {
-        LyricStyle(size: hasNotch ? 19 : 17, weight: NSFont.Weight(0.35), lineHeight: 26, tracking: -0.012, blur: 0.9)
+        LyricStyle(size: 16, weight: NSFont.Weight(0.35), lineHeight: hasNotch ? 22 : 24, tracking: -0.01, blur: 0.4)
     }
 
     var pageStyle: LyricStyle {
@@ -129,14 +158,15 @@ struct IslandLook {
     var rowBox: CGRect {
         let shape = place(for: .words, isSwollen: false).shape
         return hasNotch
-            ? CGRect(x: (IslandView.width - shape.width) / 2, y: top, width: shape.width, height: 72)
-            : CGRect(x: 94, y: 4, width: 372, height: 36)
+            ? CGRect(x: (IslandView.width - shape.width) / 2, y: top, width: shape.width, height: Self.wordsHeight)
+            : CGRect(x: 94, y: 0, width: 372, height: 36)
     }
 
     /// How long a line can be.
-    var rowRoom: CGFloat { hasNotch ? rowBox.width - 44 : 300 }
-    var rowTop: CGFloat { 5 }
-    /// Where the next line waits. There is only room for it below a notch.
-    var nextTop: CGFloat { hasNotch ? 32 : 31 }
+    var rowRoom: CGFloat { hasNotch ? rowBox.width - 32 : 286 }
+    var rowTop: CGFloat { hasNotch ? -2 : 6 }
+    /// The next line waits below, smaller. There is only room for it below a notch.
     var showsNext: Bool { hasNotch }
+    var nextTop: CGFloat { rowTop + (showsNext ? 19 : 22) }
+    var nextScale: CGFloat { showsNext ? 0.8 : 1 }
 }

@@ -63,6 +63,8 @@ struct Settings: Codable, Equatable {
     /// Whether the colors of the cover are behind the words.
     var lyricsColors = true
     var lyricsOnEveryDisplay = false
+    /// Whether windows move down a little, so that nothing of them is behind the words.
+    var lyricsMakeRoom = true
 
     // Windows
     var windowSwipes = true
@@ -86,7 +88,10 @@ struct Settings: Codable, Equatable {
     }
 
     var lyrics: LiveLyrics.Options {
-        .init(isEnabled: showsLyrics, hasColors: lyricsColors, isOnEveryDisplay: lyricsOnEveryDisplay)
+        .init(
+            isEnabled: showsLyrics, hasColors: lyricsColors, isOnEveryDisplay: lyricsOnEveryDisplay,
+            makesRoom: lyricsMakeRoom
+        )
     }
 
     /// Whether anything is there for media. Its slide and its buttons can also be switched off one by one.

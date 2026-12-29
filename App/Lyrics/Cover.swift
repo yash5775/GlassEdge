@@ -3,34 +3,16 @@ import CoreImage
 
 /// The cover of a song, and the colors behind its lyrics.
 nonisolated struct Cover: Sendable, Equatable {
-    /// One blurred copy of the cover. Several turn behind the lyrics at their own pace, so the colors never
-    /// look the same.
-    struct Glow: Sendable {
-        let size: CGFloat
-        /// Where it starts, in the island.
-        let origin: CGPoint
-        /// For one turn. Negative turns to the left.
-        let seconds: Double
-        let opacity: Float
-
-        static let all = [
-            Glow(size: 620, origin: CGPoint(x: -30, y: -130), seconds: 64, opacity: 1),
-            Glow(size: 380, origin: CGPoint(x: 270, y: -60), seconds: -46, opacity: 0.85),
-            Glow(size: 360, origin: CGPoint(x: -60, y: -30), seconds: 52, opacity: 0.7),
-        ]
-
-        static let blur: CGFloat = 42
-        /// The blur reaches out of the cover by this much.
-        static let margin = blur * 3
-        /// Nobody can see the pixels of something this soft.
-        static let scale: CGFloat = 0.25
-    }
-
     let image: CGImage
-    /// One for each of `Glow.all`.
-    let glows: [CGImage]
+    /// A blurred copy for the colors behind the lyrics, `side` pixels wide and high. Four numbers for each pixel.
+    let light: [UInt16]
     /// A light color from the cover, for the sound bars.
     let tint: CGColor
+
+    static let side = 128
+    private static let blur = 8.0
+    /// How far the blur reaches out of the cover.
+    private static let margin = 24
 
     static func == (one: Cover, two: Cover) -> Bool { one.image === two.image }
 
@@ -44,23 +26,27 @@ nonisolated struct Cover: Sendable, Equatable {
               ] as CFDictionary)
         else { return nil }
         let picture = CIImage(cgImage: image)
-        // Quiet and dark, so that white words are easy to read in front of any cover.
-        let colors = picture
-            .applyingFilter("CIColorControls", parameters: [kCIInputSaturationKey: 1.7])
-            .applyingFilter("CIColorMatrix", parameters: [
-                "inputRVector": CIVector(x: 0.42, y: 0, z: 0), "inputGVector": CIVector(x: 0, y: 0.42, z: 0),
-                "inputBVector": CIVector(x: 0, y: 0, z: 0.42),
-            ])
-        let glows = Glow.all.compactMap { glow -> CGImage? in
-            let size = glow.size * Glow.scale, margin = Glow.margin * Glow.scale
-            let scaled = colors.transformed(by: CGAffineTransform(
-                scaleX: size / picture.extent.width, y: size / picture.extent.height
-            ))
-            let blurred = scaled.applyingGaussianBlur(sigma: Glow.blur * Glow.scale)
-            return context.createCGImage(blurred, from: CGRect(x: 0, y: 0, width: size, height: size).insetBy(dx: -margin, dy: -margin))
-        }
-        guard glows.count == Glow.all.count else { return nil }
-        return Cover(image: image, glows: glows, tint: tint(of: picture))
+        return Cover(image: image, light: light(of: picture), tint: tint(of: picture))
+    }
+
+    /// Blurred beyond its own edges, so that the copies melt into each other. All colors come closer to the one
+    /// of the whole cover, so that they belong together and none of them shouts.
+    private static func light(of picture: CIImage) -> [UInt16] {
+        let whole = picture.applyingFilter("CIAreaAverage", parameters: [kCIInputExtentKey: CIVector(cgRect: picture.extent)])
+        let calm = whole.clampedToExtent().cropped(to: picture.extent).applyingFilter(
+            "CIDissolveTransition", parameters: [kCIInputTargetImageKey: picture, kCIInputTimeKey: 0.8]
+        )
+        let size = CGFloat(side - 2 * margin)
+        let small = calm.transformed(by: CGAffineTransform(
+            scaleX: size / picture.extent.width, y: size / picture.extent.height
+        ), highQualityDownsample: true)
+        var pixels = [UInt16](repeating: 0, count: side * side * 4)
+        context.render(
+            small.applyingGaussianBlur(sigma: blur), toBitmap: &pixels, rowBytes: side * 8,
+            bounds: CGRect(x: -margin, y: -margin, width: side, height: side), format: .RGBAh,
+            colorSpace: CGColorSpace(name: CGColorSpace.sRGB)
+        )
+        return pixels
     }
 
     /// The liveliest color, made light enough to stand out on black.

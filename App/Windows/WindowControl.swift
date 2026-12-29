@@ -7,6 +7,7 @@ final class WindowControl {
     var onTurn: (() -> Void)?
 
     let mover = WindowMover()
+    private(set) lazy var room = WindowRoom(mover: mover)
     private let preview = TargetPreview()
 
     func handle(_ event: SwipeGestures.Event) {

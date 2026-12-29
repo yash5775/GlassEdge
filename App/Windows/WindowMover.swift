@@ -39,7 +39,7 @@ nonisolated final class WindowMover: Sendable {
     }
 
     /// Every step waits for the other app to answer, so all of it happens away from the main thread.
-    private let queue = DispatchQueue(label: "Windows", qos: .userInteractive)
+    let queue = DispatchQueue(label: "Windows", qos: .userInteractive)
     /// Follows drags. A drag can take long, and must not hold up the queue above.
     private let drags = DispatchQueue(label: "Window drags", qos: .userInteractive)
     private let placements = OSAllocatedUnfairLock(initialState: [CGWindowID: Placement]())
@@ -79,6 +79,16 @@ nonisolated final class WindowMover: Sendable {
                     element: window.element, original: original, placed: placed, area: area
                 )
             }
+        }
+    }
+
+    /// A window had to make room. It still counts as being where it was placed.
+    func adjusted(_ id: CGWindowID, from old: CGRect, to new: CGRect) {
+        placements.withLock {
+            guard let placement = $0[id], WindowLayout.isClose(placement.placed, old) else { return }
+            $0[id] = Placement(
+                element: placement.element, original: placement.original, placed: new, area: placement.area
+            )
         }
     }
 
