@@ -11,6 +11,15 @@ struct Settings: Codable, Equatable {
         case automatic, light, dark
     }
 
+    /// Where the media buttons are.
+    enum MediaButtons {
+        /// On the same edge as the slide.
+        case withTrack
+        /// On the other one.
+        case separate
+        case off
+    }
+
     var isPaused = false
 
     // Main view
@@ -44,6 +53,8 @@ struct Settings: Codable, Equatable {
     // Media
     var mediaSlide = EdgeConfig.MediaSlide.seek
     var usesMediaButtons = true
+    /// Whether the buttons are on the other edge than the slide.
+    var splitsMedia = false
     var doubleTapToPlay = false
 
     // Windows
@@ -59,12 +70,20 @@ struct Settings: Codable, Equatable {
     var appearance = Appearance.automatic
     var checksForUpdates = true
 
-    /// Whether the media edge does anything. Its slide and its buttons can also be switched off one by one.
+    var mediaButtons: MediaButtons {
+        get { !usesMediaButtons ? .off : splitsMedia ? .separate : .withTrack }
+        set {
+            usesMediaButtons = newValue != .off
+            splitsMedia = newValue == .separate
+        }
+    }
+
+    /// Whether anything is there for media. Its slide and its buttons can also be switched off one by one.
     var isMediaOn: Bool { usesMediaEdge && (mediaSlide != .off || usesMediaButtons) }
 
     mutating func toggleMedia() {
         usesMediaEdge = !isMediaOn
-        // With both parts off, switching the edge on would change nothing.
+        // With both parts off, switching media on would change nothing.
         if usesMediaEdge, !isMediaOn {
             mediaSlide = .seek
             usesMediaButtons = true
@@ -88,6 +107,7 @@ struct Settings: Codable, Equatable {
         config.usesKeyLightEdge = usesKeyLightEdge
         config.mediaSlide = usesMediaEdge ? mediaSlide : .off
         config.usesMediaButtons = usesMediaEdge && usesMediaButtons
+        config.splitsMedia = splitsMedia
         config.doubleTapToPlay = doubleTapToPlay
         config.corners = Set(corners.keys)
         config.slidesWithTwoFingers = slidesWithTwoFingers

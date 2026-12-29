@@ -379,8 +379,7 @@ public struct EdgeRecognizer: Sendable {
             return [.cornerTap(corner, count: tapCount(on: .corner(corner), at: time))]
         }
         // With "Tap to click", thumbs and pointing fingers click down here too. Leave those alone.
-        guard let cap = zone.cap, config.control(for: cap) == .media, config.usesMediaButtons,
-              allowsSlide(keys), fingers.isEmpty,
+        guard let cap = zone.cap, cap == config.buttonsEdge, allowsSlide(keys), fingers.isEmpty,
               finger.startTime - lastPointing > Tuning.pointingPause
         else { return [] }
 

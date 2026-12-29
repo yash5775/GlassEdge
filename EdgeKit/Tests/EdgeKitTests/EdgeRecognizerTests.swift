@@ -714,6 +714,48 @@ struct MediaTests {
         #expect(abs(try #require(f.lastScrub) - 0.5) < 0.001)
     }
 
+    @Test(arguments: [false, true])
+    func `the buttons can be on the other edge than the slide`(isSwapped: Bool) throws {
+        let slideEdge = isSwapped ? top : bottom, buttonsEdge = isSwapped ? bottom : top
+        var f = Fingers { $0.splitsMedia = true; $0.swapTopAndBottom = isSwapped; $0.usesKeyLightEdge = false }
+        for x in [20, midX, 100] {
+            f.tap(x: x, y: buttonsEdge)
+            f.hold(1)
+        }
+        #expect(f.commands == [.previous, .playPause, .next])
+
+        // Each edge does only its own part.
+        for x in [20, midX, 100] {
+            f.tap(x: x, y: slideEdge)
+            f.hold(1)
+        }
+        f.land(x: 30, y: buttonsEdge)
+        f.move(dx: 40)
+        f.lift()
+        #expect(f.commands.count == 3)
+        #expect(f.began.isEmpty)
+
+        f.hold(1)
+        f.land(x: 30, y: slideEdge)
+        f.move(dx: 61)
+        #expect(f.began == [.media])
+        #expect(abs(try #require(f.lastScrub) - 0.5) < 0.001)
+    }
+
+    @Test func `the buttons share an edge with the keyboard light`() {
+        var f = Fingers { $0.splitsMedia = true }
+        f.land(x: 30, y: top)
+        f.move(dx: 40)
+        f.lift()
+        #expect(f.began == [.keyLight])
+        #expect(f.commands.isEmpty)
+
+        f.hold(1)
+        f.tap(x: 100, y: top)
+        #expect(f.commands == [.next])
+        #expect(f.began == [.keyLight])
+    }
+
     @Test func `without the media slide, the side edge still starts in the corner`() {
         var f = Fingers { $0.mediaSlide = .off }
         f.land(x: right, y: bottom)

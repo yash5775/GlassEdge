@@ -25,7 +25,7 @@ Control your Mac from the edges of the trackpad.
 
 When you change the volume or brightness, macOS shows its own indicator. When you slide through a song or video, GlassEdge shows the time where it will go on.
 
-Each edge has its own on and off button in the panel. On the media edge, the slide and the taps can also be switched off separately, in **Settings › Media**. Edges can also take two fingers instead of one. Left and right can be swapped, and so can top and bottom, in **Settings › Edges**.
+Each edge has its own on and off button in the panel. For media, the slide and the taps can be on different edges, or be switched off separately, in **Settings › Media**. Edges can also take two fingers instead of one. Left and right can be swapped, and so can top and bottom, in **Settings › Edges**.
 
 <p><a href="marketing/screenshots/light/GlassEdge-02.png"><img src="marketing/readme/02-volume.webp" width="50%" alt="Volume on the right: a slider on the right edge of the trackpad, and the panel at 64% volume"></a><a href="marketing/screenshots/light/GlassEdge-03.png"><img src="marketing/readme/03-brightness.webp" width="50%" alt="Brightness on the left: a MacBook with a slider on the left edge of its trackpad"></a></p>
 

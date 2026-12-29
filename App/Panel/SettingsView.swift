@@ -58,7 +58,7 @@ struct SettingsView: View {
             )
             toggle(
                 "Swap top and bottom",
-                model.settings.swapTopAndBottom ? "Media top, key light bottom" : "Key light top, media bottom",
+                swapDetail,
                 $model.settings.swapTopAndBottom
             )
             Picker(selection: $model.settings.activeArea) {
@@ -76,6 +76,16 @@ struct SettingsView: View {
                 $model.settings.slidesWithTwoFingers
             )
             toggle("Only with Fn or ⌥", "Hold one of them to slide", $model.settings.requiresModifier)
+        }
+    }
+
+    private var swapDetail: String {
+        let isSplit = model.settings.usesMediaButtons && model.settings.splitsMedia
+        return switch (model.settings.swapTopAndBottom, isSplit) {
+        case (false, false): "Key light top, media bottom"
+        case (true, false): "Media top, key light bottom"
+        case (false, true): "Key light and media buttons top, media slide bottom"
+        case (true, true): "Media slide top, key light and media buttons bottom"
         }
     }
 
@@ -127,11 +137,14 @@ struct SettingsView: View {
                 Text("Slide")
                 Text(slideDetail).foregroundStyle(Color.detail)
             }
-            toggle(
-                "Buttons",
-                "Tap left for previous, middle for play or pause, right for next",
-                $model.settings.usesMediaButtons
-            )
+            Picker(selection: $model.settings.mediaButtons) {
+                Text("With track").tag(Settings.MediaButtons.withTrack)
+                Text("Separate").tag(Settings.MediaButtons.separate)
+                Text("Off").tag(Settings.MediaButtons.off)
+            } label: {
+                Text("Buttons")
+                Text(buttonsDetail).foregroundStyle(Color.detail)
+            }
             toggle(
                 "Double-tap to play or pause",
                 model.settings.usesMediaButtons ? "A stray tap in the middle does nothing" : "Buttons are off",
@@ -142,11 +155,19 @@ struct SettingsView: View {
     }
 
     private var slideDetail: String {
-        switch model.settings.mediaSlide {
-        case .seek: "Moves through a song or video"
-        case .skip: "A short swipe for the next or previous track"
-        case .off: "Sliding along this edge does nothing"
+        let edge = model.settings.swapTopAndBottom ? "top edge" : "bottom edge"
+        return switch model.settings.mediaSlide {
+        case .seek: "Slide the \(edge) to move through a song or video"
+        case .skip: "A short swipe on the \(edge) for the next or previous track"
+        case .off: "Sliding the \(edge) does nothing"
         }
+    }
+
+    private var buttonsDetail: String {
+        let isTop = model.settings.swapTopAndBottom != model.settings.splitsMedia
+        return model.settings.usesMediaButtons
+            ? "Tap the \(isTop ? "top edge" : "bottom edge") for previous, play and next"
+            : "Taps do nothing"
     }
 
     private var windows: some View {

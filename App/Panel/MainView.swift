@@ -74,7 +74,7 @@ struct MainView: View {
             }
             GridRow {
                 Tile(
-                    title: "Media", detail: model.settings.isMediaOn ? edgeName(isTop: model.settings.swapTopAndBottom) : "Off",
+                    title: "Media", detail: mediaPlace,
                     symbol: "play.fill", isOn: model.settings.isMediaOn
                 ) { model.settings.toggleMedia() }
                 if levels.keyLight != nil {
@@ -100,6 +100,16 @@ struct MainView: View {
 
     private func sideName(isLeft: Bool) -> String { isLeft ? "Left edge" : "Right edge" }
     private func edgeName(isTop: Bool) -> String { isTop ? "Top edge" : "Bottom edge" }
+
+    private var mediaPlace: String {
+        let config = model.settings.edgeConfig
+        let slide = config.mediaSlide == .off ? nil : config.mediaEdge
+        return switch (slide, config.buttonsEdge) {
+        case (nil, nil): "Off"
+        case (let slide?, let buttons?) where slide != buttons: "Top and bottom"
+        case (let edge?, _), (nil, let edge?): edgeName(isTop: edge == .top)
+        }
+    }
 
     private var cornerSummary: String {
         let actions = model.settings.corners.values

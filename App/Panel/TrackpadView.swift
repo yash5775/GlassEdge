@@ -14,7 +14,7 @@ struct TrackpadView: View {
         VStack(spacing: 6) {
             HStack(spacing: 6) {
                 corner(.topLeft)
-                if settings.swapTopAndBottom { mediaBar } else { keyLightBar }
+                bar(.top)
                 corner(.topRight)
             }
             HStack(spacing: 6) {
@@ -24,7 +24,7 @@ struct TrackpadView: View {
             }
             HStack(spacing: 6) {
                 corner(.bottomLeft)
-                if settings.swapTopAndBottom { keyLightBar } else { mediaBar }
+                bar(.bottom)
                 corner(.bottomRight)
             }
         }
@@ -46,12 +46,17 @@ struct TrackpadView: View {
         bar(.brightness, axis: .vertical, isUsed: settings.usesBrightnessEdge)
     }
 
-    private var keyLightBar: some View {
-        bar(.keyLight, axis: .horizontal, isUsed: settings.usesKeyLightEdge)
-    }
-
-    private var mediaBar: some View {
-        MediaBar(settings: settings, isActive: map.activeControl == .media)
+    /// The top or bottom edge. A tap and a slide can do different things there.
+    @ViewBuilder private func bar(_ edge: EdgeKit.Edge) -> some View {
+        let config = settings.edgeConfig
+        let hasButtons = edge == config.buttonsEdge
+        if edge == config.mediaEdge {
+            MediaBar(slide: config.mediaSlide, hasButtons: hasButtons, isActive: map.activeControl == .media)
+        } else if hasButtons, !settings.usesKeyLightEdge || levels.keyLight == nil {
+            MediaBar(slide: .off, hasButtons: true, isActive: false)
+        } else {
+            bar(.keyLight, axis: .horizontal, isUsed: settings.usesKeyLightEdge, hasButtons: hasButtons)
+        }
     }
 
     private func corner(_ corner: Corner) -> some View {
@@ -59,16 +64,19 @@ struct TrackpadView: View {
         return CornerMark(corner: corner, action: settings.corners[corner], tapCount: count)
     }
 
-    @ViewBuilder private func bar(_ control: EdgeControl, axis: Axis, isUsed: Bool) -> some View {
+    @ViewBuilder private func bar(
+        _ control: EdgeControl, axis: Axis, isUsed: Bool, hasButtons: Bool = false
+    ) -> some View {
         let isMuted = control == .volume && levels.isMuted
         if isUsed, let level = levels[control] {
             LevelBar(
                 symbol: isMuted ? "speaker.slash.fill" : control.symbol, level: isMuted ? 0 : level, axis: axis,
-                isActive: map.activeControl == control
+                isActive: map.activeControl == control, buttons: hasButtons ? MediaBar.buttons : []
             )
             .frame(width: axis == .vertical ? LevelBar.thickness : nil,
                    height: axis == .horizontal ? LevelBar.thickness : nil)
-            .help("\(axis == .vertical ? "Slide up or down" : "Slide left or right") for \(control.title.lowercased())")
+            .help("\(axis == .vertical ? "Slide up or down" : "Slide left or right") for \(control.title.lowercased())"
+                + (hasButtons ? ". \(MediaBar.buttonsHelp)" : ""))
             .accessibilityElement()
             .accessibilityLabel(control.title)
             .accessibilityValue(isMuted ? "Muted" : level.formatted(.percent.precision(.fractionLength(0))))
@@ -92,6 +100,8 @@ private struct LevelBar: View {
     let level: Double
     let axis: Axis
     let isActive: Bool
+    /// What taps do on the left, in the middle and on the right, if anything.
+    var buttons: [String] = []
     @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
@@ -130,14 +140,27 @@ private struct LevelBar: View {
         case .vertical:
             VStack(spacing: 0) { number; Spacer(minLength: 0); icon }.padding(.vertical, 8)
         case .horizontal:
-            HStack(spacing: 0) { icon; Spacer(minLength: 0); number }.padding(.horizontal, 8)
+            HStack(spacing: 0) {
+                icon
+                Spacer(minLength: 0)
+                ForEach(buttons, id: \.self) {
+                    Image(systemName: $0).font(.system(size: 12, weight: .medium))
+                    Spacer(minLength: 0)
+                }
+                number
+            }
+            .padding(.horizontal, 8)
         }
     }
 }
 
 /// The media edge, with what a tap on each part of it does, or a slide if it has no buttons.
 private struct MediaBar: View {
-    let settings: Settings
+    static let buttons = ["backward.fill", "playpause.fill", "forward.fill"]
+    static let buttonsHelp = "Tap for previous, play and next"
+
+    let slide: EdgeConfig.MediaSlide
+    let hasButtons: Bool
     let isActive: Bool
 
     var body: some View {
@@ -151,9 +174,9 @@ private struct MediaBar: View {
         .frame(maxWidth: .infinity)
         .frame(height: LevelBar.thickness)
         .background(isActive ? Color.accentColor : Color.primary.opacity(0.1), in: Capsule())
-        .opacity(settings.isMediaOn ? 1 : 0)
+        .opacity(isUsed ? 1 : 0)
         .overlay {
-            if !settings.isMediaOn { Capsule().strokeBorder(Color.primary.opacity(0.1)) }
+            if !isUsed { Capsule().strokeBorder(Color.primary.opacity(0.1)) }
         }
         .help(help)
         .accessibilityElement()
@@ -161,21 +184,22 @@ private struct MediaBar: View {
         .accessibilityValue(help)
     }
 
+    private var isUsed: Bool { slide != .off || hasButtons }
+
     private var symbols: [String] {
-        if settings.usesMediaButtons { ["backward.fill", "playpause.fill", "forward.fill"] }
-            else if settings.mediaSlide == .skip { ["backward.fill", "forward.fill"] }
+        if hasButtons { Self.buttons }
+            else if slide == .skip { ["backward.fill", "forward.fill"] }
             else { ["arrow.left.and.right"] }
     }
 
     private var help: String {
-        guard settings.isMediaOn else { return "Off" }
-        let slide: String? = switch settings.mediaSlide {
+        guard isUsed else { return "Off" }
+        let slide: String? = switch slide {
         case .seek: "Slide to move through what is playing"
         case .skip: "Swipe to change the track"
         case .off: nil
         }
-        let tap = settings.usesMediaButtons ? "Tap for previous, play and next" : nil
-        return [slide, tap].compactMap(\.self).joined(separator: ". ")
+        return [slide, hasButtons ? Self.buttonsHelp : nil].compactMap(\.self).joined(separator: ". ")
     }
 }
 
