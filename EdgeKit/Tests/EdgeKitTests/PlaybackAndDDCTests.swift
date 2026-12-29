@@ -29,6 +29,24 @@ struct SeekTests {
         #expect(!paused.isOver(at: 9999))
     }
 
+    @Test func `the time bar stands where the film is`() {
+        let playing = Playback(player: film, duration: 5400, elapsed: 2600, rate: 1, reportedAt: 1000)
+        #expect(playing.isShown(by: 50, in: 0...100, at: 1100))
+        #expect(playing.isShown(by: 2699, in: 0...5400, at: 1100))
+        #expect(playing.isShown(by: 0.5, in: 0...1, at: 1100))
+        #expect(!playing.isShown(by: 80, in: 0...100, at: 1100))
+        // The brightness of the picture, which is in the middle too.
+        #expect(!playing.isShown(by: 0, in: -100...100, at: 1100))
+    }
+
+    @Test func `a short clip may be a few seconds off, and a live stream has no time bar`() {
+        let clip = Playback(player: film, duration: 20, elapsed: 4, rate: 0, reportedAt: 0)
+        #expect(clip.isShown(by: 8, in: 0...20, at: 0))
+        #expect(!clip.isShown(by: 12, in: 0...20, at: 0))
+        let live = Playback(player: film, duration: 0, elapsed: 0, rate: 1, reportedAt: 0)
+        #expect(!live.isShown(by: 0, in: 0...100, at: 0))
+    }
+
     @Test func `one pad width covers a song`() {
         let scrub = Scrub(start: 60, duration: 200)
         #expect(scrub.target(offset: 0.5, sensitivity: 2) == 160)

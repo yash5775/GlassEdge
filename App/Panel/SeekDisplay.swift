@@ -20,13 +20,14 @@ final class SeekDisplay {
         open()
     }
 
-    /// macOS only lets apps control the player it calls active. When that is another one, this says how to
-    /// change it.
+    /// macOS only lets apps control the player it calls active. When that is another one, and this one has nothing
+    /// that could be moved or pressed instead, this says how to change it.
     func explain(that active: MediaPlayer, keepsControlsFrom player: MediaPlayer, isPlaying: Bool) {
-        let video = player.running?.localizedName.map { "in \($0)" } ?? "the video"
+        let name = player.running?.localizedName
+        let video = name.map { "in \($0)" } ?? "the video"
         let note = if active.isAirPlay {
             // It keeps them for as long as it's connected, even while it's paused.
-            SeekModel.Note(title: "AirPlay has the controls", detail: "To switch, stop AirPlay on your iPhone.")
+            SeekModel.Note(title: "Your iPhone is connected", detail: name.map { "Stop AirPlay there to control \($0)." } ?? "Stop AirPlay there first.")
         } else {
             SeekModel.Note(
                 title: "\(active.running?.localizedName ?? "Another app") has the controls",

@@ -40,6 +40,15 @@ final class PointerHold {
         tap?.isEnabled = false
     }
 
+    /// Moves the pointer by a hair while nobody sees it, so that a player shows its controls. When it isn't over
+    /// the player, it goes there until the slide ends.
+    func stir(over window: CGRect) {
+        guard isHolding, let home else { return }
+        let point = window.contains(home) ? CGPoint(x: home.x + 1, y: home.y) : CGPoint(x: window.midX, y: window.midY)
+        CGEvent(mouseEventSource: nil, mouseType: .mouseMoved, mouseCursorPosition: point, mouseButton: .left)?
+            .post(tap: .cgSessionEventTap)
+    }
+
     /// Only the active app may hide the pointer unless it asks for this.
     private static let allowHidingInBackground: Void = {
         let skyLight = PrivateFramework("SkyLight")

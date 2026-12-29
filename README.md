@@ -96,7 +96,7 @@ To publish a new version:
 ## Good to know
 
 - The play button pauses what plays. When nothing plays, it starts the video in front of you. When there is none, like on the desktop, it goes on with what you used last, on the Mac or on a connected iPhone.
-- Apps can only control the player that macOS calls active. An iPhone that is connected over AirPlay stays the active one, even when it's paused. For YouTube in Safari, GlassEdge then presses the buttons on the page. The page has to be the tab you see. For other apps, like Music, it uses the play item in their menu. When neither works, GlassEdge says why and changes nothing.
+- Apps can only control the player that macOS calls active. An iPhone that is connected over AirPlay stays the active one, even when it's paused. For YouTube in Safari, GlassEdge then presses the buttons on the page. The page has to be the tab you see. For other apps, like Music, it uses the play item in their menu. A slide moves the time bar of the app instead, or the one on YouTube's page, in steps of 5 seconds. When there is nothing to press or move, GlassEdge says why and changes nothing.
 - Safari only lets some YouTube videos be moved while they're paused. GlassEdge pauses those while you slide, and plays them again when you lift your finger.
 - LRCLIB doesn't have every song. For many of them it knows when each word is sung. For the others it only knows when each line starts, and GlassEdge works out the words from their length.
 - The words can cover menus and menu bar icons right next to the notch while someone sings.

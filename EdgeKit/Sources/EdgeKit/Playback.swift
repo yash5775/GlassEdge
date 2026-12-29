@@ -62,6 +62,17 @@ public struct Playback: Sendable, Equatable, Codable {
         position(at: time) >= duration
     }
 
+    /// Whether a slider stands where this is, so that it's the time bar and not the volume.
+    ///
+    /// - Parameters:
+    ///   - range: What the slider goes from and to. Some count seconds, others go from 0 to 100.
+    ///   - time: In seconds since 1970.
+    public func isShown(by value: Double, in range: ClosedRange<Double>, at time: Double) -> Bool {
+        guard duration > 0, range.lowerBound == 0, range.upperBound > 0 else { return false }
+        // Neither of the two is always up to date.
+        return abs(value / range.upperBound - position(at: time) / duration) <= max(0.02, 5 / duration)
+    }
+
     /// - Parameter time: When it got there, in seconds since 1970.
     public func moved(to position: Double, at time: Double) -> Playback {
         var moved = self

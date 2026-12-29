@@ -15,6 +15,8 @@ final class NowPlaying {
     var onSoundChange: (() -> Void)?
     /// Called with where a player was taken to, long before the player says so itself. `nil` when it refused.
     var onLanding: ((Playback?) -> Void)?
+    /// Called with where a player is on the screen when its time bar is needed, but hidden.
+    var onHiddenControls: ((CGRect) -> Void)?
     /// How far one pad width reaches.
     var sensitivity = 2.0
 
@@ -34,6 +36,8 @@ final class NowPlaying {
     private var sending: Task<Void, Never>?
     /// What was controlled last.
     private var player: MediaPlayer?
+    /// The time bar that was moved last.
+    private var bar: TimeBar?
     /// Where the last slide or jump went to.
     private var landing: Playback? {
         didSet { onLanding?(landing) }
@@ -114,20 +118,40 @@ final class NowPlaying {
         following = Task {
             await previous?.value
             defer { if self.slide === slide { display.hide() } }
-            let found = await refresh()
-            guard let playback = order(found).first?.corrected(by: landing),
-                  playback.duration > 1
-            else { return }
+            guard let (playback, bar) = await seekable(in: await refresh()) else { return }
             player = playback.player
-            if let active = found.first?.player, active != playback.player {
-                display.explain(that: active, keepsControlsFrom: playback.player, isPlaying: playback.rate > 0)
-                return
-            }
             slide.scrub = Scrub(start: playback.position(at: Date().timeIntervalSince1970), duration: playback.duration)
             onReady()
             show(slide)
-            await follow(slide, through: playback)
+            await follow(slide, through: playback, with: bar)
         }
+    }
+
+    /// - Returns: What a slide moves through, and its time bar when macOS passes jumps to another player.
+    private func seekable(in found: [Playback]) async -> (Playback, TimeBar?)? {
+        let active = found.first?.player
+        for target in order(found + unknownVideos(besides: found)) {
+            var target = target.corrected(by: landing)
+            if target.player == active { return target.duration > 1 ? (target, nil) : nil }
+
+            if var bar = await TimeBar.find(for: target, known: bar, wake: { [weak self] in self?.onHiddenControls?($0) }) {
+                let now = Date().timeIntervalSince1970
+                if target.duration == 0 {
+                    // macOS doesn't know this video, but its time bar does. It lags behind after a slide though.
+                    target.duration = bar.duration
+                    target = target.moved(to: bar.position, at: now - 60).corrected(by: landing)
+                }
+                bar.position = target.position(at: now)
+                return (target, bar)
+            }
+            // This one was meant, so nothing else may move instead.
+            guard let active, found.contains(where: { $0.player == target.player }) else { continue }
+            if target.duration > 1 {
+                display.explain(that: active, keepsControlsFrom: target.player, isPlaying: target.rate > 0)
+            }
+            return nil
+        }
+        return nil
     }
 
     /// - Parameter offset: Distance slid so far, in pad widths.
@@ -147,8 +171,11 @@ final class NowPlaying {
     }
 
     /// Takes the player to where the finger is, until the finger is lifted and the player has arrived.
-    private func follow(_ slide: Slide, through playback: Playback) async {
+    ///
+    /// - Parameter bar: What to do it with, when macOS doesn't pass jumps to this player.
+    private func follow(_ slide: Slide, through playback: Playback, with bar: TimeBar?) async {
         guard let scrub = slide.scrub else { return }
+        var bar = bar
         if playback.isSoundOnly {
             // There is no picture to look at, and music is silent for a third of a second after every jump. So
             // it plays on, and jumps once.
@@ -158,7 +185,7 @@ final class NowPlaying {
         }
         let start = scrub.target(offset: 0, sensitivity: sensitivity)
         var arrived = start
-        var isUnlocked = !playback.player.isSafari
+        var isUnlocked = bar != nil || !playback.player.isSafari
         var isPaused = false
         var refusals = 0
 
@@ -166,7 +193,12 @@ final class NowPlaying {
             let isLast = slide.isLifted
             let target = scrub.target(offset: slide.offset, sensitivity: sensitivity)
             if target != arrived {
-                if await MediaRemote.send(.seek, to: playback.player, position: target) {
+                let isThere = if let isMoved = await bar?.move(to: target) {
+                    isMoved
+                } else {
+                    await MediaRemote.send(.seek, to: playback.player, position: target)
+                }
+                if isThere {
                     arrived = target
                     refusals = 0
                 } else if !isUnlocked {
@@ -187,7 +219,10 @@ final class NowPlaying {
         }
 
         if isPaused { await MediaRemote.send(.play, to: playback.player) }
-        if arrived != start { landing = playback.moved(to: arrived, at: Date().timeIntervalSince1970) }
+        if arrived != start {
+            landing = playback.moved(to: bar?.position ?? arrived, at: Date().timeIntervalSince1970)
+        }
+        if let bar { self.bar = bar }
     }
 
     /// Takes the active player to another time.

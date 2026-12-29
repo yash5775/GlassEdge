@@ -33,6 +33,7 @@ final class EdgeController {
         self.levels = levels
         self.nowPlaying = nowPlaying
         self.corners = corners
+        nowPlaying.onHiddenControls = { [pointer] in pointer.stir(over: $0) }
     }
 
     func handle(_ event: EdgeEvent) {

@@ -157,12 +157,17 @@ nonisolated struct AXElement: @unchecked Sendable {
         return pages
     }
 
-    /// The buttons of a website. Asking for them like this is much faster than going through all of its parts.
-    var buttons: [AXElement] {
+    var buttons: [AXElement] { search("AXButtonSearchKey") }
+
+    /// Everything on a website that the Tab key goes to, like the time bar of a video.
+    var stops: [AXElement] { search("AXKeyboardFocusableSearchKey") }
+
+    /// Asking a website for its parts like this is much faster than going through all of them.
+    private func search(_ key: String) -> [AXElement] {
         // A long page needs a moment when it's asked for the first time.
         AXUIElementSetMessagingTimeout(raw, 1.5)
         let search: [String: Any] = [
-            "AXSearchKey": "AXButtonSearchKey", "AXDirection": "AXDirectionNext", "AXResultsLimit": 200,
+            "AXSearchKey": key, "AXDirection": "AXDirectionNext", "AXResultsLimit": 200,
             "AXImmediateDescendantsOnly": false, "AXVisibleOnly": false,
         ]
         var found: CFTypeRef?
@@ -201,6 +206,44 @@ nonisolated struct AXElement: @unchecked Sendable {
         return key == 124 || glyph == 101 ? .commandRight : nil
     }
 
+    // MARK: - Sliders
+
+    /// The sliders in a window. Lists and websites can be endless, and no player has its time bar in one.
+    var sliders: [AXElement] {
+        var sliders: [AXElement] = []
+        var waiting = [self]
+        var next = 0
+        while next < min(waiting.count, 400) {
+            let element = waiting[next]
+            next += 1
+            switch element.role {
+            case kAXSliderRole: sliders.append(element)
+            case kAXTableRole, kAXOutlineRole, kAXListRole, kAXBrowserRole, "AXWebArea": break
+            default: waiting += element.children
+            }
+        }
+        return sliders
+    }
+
+    var range: ClosedRange<Double>? {
+        guard let least = value(kAXMinValueAttribute) as? Double, let most = value(kAXMaxValueAttribute) as? Double,
+              least < most
+        else { return nil }
+        return least...most
+    }
+
+    var number: Double? { value(kAXValueAttribute) as? Double }
+
+    /// Whether its value can be changed.
+    var isAdjustable: Bool {
+        var isSettable = DarwinBoolean(false)
+        return AXUIElementIsAttributeSettable(raw, kAXValueAttribute as CFString, &isSettable) == .success && isSettable.boolValue
+    }
+
+    func set(number: Double) -> Bool { set(kAXValueAttribute, to: number as CFNumber) }
+    func increment() -> Bool { perform(kAXIncrementAction) }
+    func decrement() -> Bool { perform(kAXDecrementAction) }
+
     // MARK: - Attributes
 
     private var children: [AXElement] {
@@ -218,8 +261,8 @@ nonisolated struct AXElement: @unchecked Sendable {
         return AXElement(raw: value as! AXUIElement)
     }
 
-    private func set(_ attribute: String, to value: CFTypeRef) {
-        AXUIElementSetAttributeValue(raw, attribute as CFString, value)
+    @discardableResult private func set(_ attribute: String, to value: CFTypeRef) -> Bool {
+        AXUIElementSetAttributeValue(raw, attribute as CFString, value) == .success
     }
 
     private static let getWindowID = PrivateFramework.hiServices.function(
