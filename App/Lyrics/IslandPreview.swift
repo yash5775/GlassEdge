@@ -1,41 +1,132 @@
 import AppKit
-import EdgeKit
 import SwiftUI
 
-/// The island as it hangs from the notch, only smaller, to choose its look by. It's made of the same parts as the
-/// real one, but nothing in it moves.
-struct IslandPreview: NSViewRepresentable {
+/// The island as it hangs from the notch, drawn small enough to choose its look by. Words would be too small to
+/// read, so there are lines in their place. Nothing in it moves.
+struct IslandPreview: View {
     let size: IslandLook.Size
     let colors: IslandLook.Colors
     let cover: Cover?
-    /// How much smaller it is.
-    let zoom: CGFloat
 
-    func makeNSView(context: Context) -> IslandPreviewView { IslandPreviewView(size, zoom: zoom) }
-    func updateNSView(_ view: IslandPreviewView, context: Context) { view.show(cover, in: colors) }
+    /// The display around it.
+    static let height: CGFloat = 32
+    /// As large as the notch of a MacBook Air.
+    private static let notch = CGSize(width: 179, height: 32)
+    /// How much smaller it is. It's a little higher than it would be, to tell the sizes apart.
+    private static let zoom = CGSize(width: 0.127, height: 0.21)
+
+    var body: some View {
+        let look = IslandLook(notch: Self.notch, scale: 2, size: size)
+        let shape = look.place(for: .words, isSwollen: false).shape
+        let top = look.rowBox.minY, line = look.rowStyle.lineHeight, zoom = Self.zoom
+        IslandDrawing(
+            look: look, colors: colors, cover: cover,
+            notch: CGSize(width: (Self.notch.width * zoom.width).rounded(), height: (Self.notch.height * zoom.height).rounded()),
+            line: (
+                CGSize(width: 19, height: 2),
+                ((top + look.rowTop(away: 0) + line / 2) * zoom.height).rounded() - 1
+            ),
+            next: look.showsNext ? (
+                CGSize(width: 13, height: 1.5),
+                ((top + look.rowTop(away: 1) + line * look.nextScale / 2) * zoom.height).rounded() - 1
+            ) : nil
+        )
+        .frame(width: (shape.width * zoom.width).rounded(), height: (shape.height * zoom.height).rounded())
+        .clipShape(UnevenRoundedRectangle(bottomLeadingRadius: 4, bottomTrailingRadius: 4))
+        .frame(maxWidth: .infinity, minHeight: Self.height, maxHeight: Self.height, alignment: .top)
+        .background(Color.primary.opacity(0.12))
+    }
 }
 
-final class IslandPreviewView: NSView {
+/// The colors of the island, seen from so close that there is nothing else.
+struct IslandColorsPreview: View {
+    let colors: IslandLook.Colors
+    let cover: Cover?
+
+    var body: some View {
+        IslandDrawing(
+            look: IslandLook(notch: CGSize(width: 179, height: 32), scale: 2, size: .large), colors: colors, cover: cover,
+            notch: CGSize(width: 34, height: 9), line: (CGSize(width: 44, height: 2.5), 16.5),
+            next: (CGSize(width: 31, height: 2), 22)
+        )
+        .frame(height: IslandPreview.height)
+    }
+}
+
+private struct IslandDrawing: View {
+    /// A line of words, and how far down it is.
+    typealias Line = (size: CGSize, top: CGFloat)
+
+    let look: IslandLook
+    let colors: IslandLook.Colors
+    let cover: Cover?
+    let notch: CGSize
+    let line: Line
+    let next: Line?
+
+    var body: some View {
+        ZStack(alignment: .top) {
+            IslandLight(look: look, colors: colors, cover: cover)
+            // A real display has no picture here.
+            UnevenRoundedRectangle(bottomLeadingRadius: notch.height / 3, bottomTrailingRadius: notch.height / 3)
+                .fill(.black)
+                .frame(width: notch.width, height: notch.height)
+            // The song stands still in the middle of the first line.
+            draw(line, LinearGradient(
+                stops: [.init(color: .white, location: 0.5), .init(color: Self.dimmed, location: 0.5)],
+                startPoint: .leading, endPoint: .trailing
+            ))
+            if let next { draw(next, Self.dimmed) }
+        }
+    }
+
+    private static let dimmed = Color.white.opacity(0.55)
+
+    private func draw(_ line: Line, _ style: some ShapeStyle) -> some View {
+        Capsule().fill(style)
+            .frame(width: line.size.width, height: line.size.height)
+            .padding(.top, line.top)
+    }
+}
+
+/// What is behind the words, drawn like in the real island and then squeezed into the view.
+private struct IslandLight: NSViewRepresentable {
+    let look: IslandLook
+    let colors: IslandLook.Colors
+    let cover: Cover?
+
+    func makeNSView(context: Context) -> IslandLightView { IslandLightView(look) }
+    func updateNSView(_ view: IslandLightView, context: Context) { view.show(cover, in: colors) }
+}
+
+final class IslandLightView: NSView {
     private let look: IslandLook
-    private let zoom: CGFloat
+    private let shape: IslandShape
     private var cover: Cover?
 
     private let island = CALayer()
     private let light = CoverLight(size: IslandLook.lightSize, time: 40)
     private let shade = CAGradientLayer()
-    private let picture = CALayer()
-    private let bars = (0..<4).map { _ in CALayer() }
 
-    init(_ size: IslandLook.Size, zoom: CGFloat) {
-        // As large as the notch of a MacBook Air.
-        look = IslandLook(notch: CGSize(width: 179, height: 32), scale: 2, size: size)
-        self.zoom = zoom
+    init(_ look: IslandLook) {
+        self.look = look
+        shape = look.place(for: .words, isSwollen: false).shape
         super.init(frame: .zero)
         let root = CALayer()
         root.isGeometryFlipped = true
+        root.masksToBounds = true
         layer = root
         wantsLayer = true
-        CATransaction.withoutActions { build(in: root) }
+        CATransaction.withoutActions {
+            island.anchorPoint = CGPoint(x: 0.5, y: 0)
+            island.bounds = CGRect(x: 0, y: 0, width: IslandView.width, height: look.height)
+            island.backgroundColor = .black
+            root.addSublayer(island)
+            shade.frame = island.bounds
+            shade.locations = look.shadeLocations
+            island.addSublayer(light.layer)
+            island.addSublayer(shade)
+        }
     }
 
     @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
@@ -47,11 +138,14 @@ final class IslandPreviewView: NSView {
 
     override func layout() {
         super.layout()
-        CATransaction.withoutActions { island.position = CGPoint(x: bounds.midX, y: 0) }
+        CATransaction.withoutActions {
+            island.position = CGPoint(x: bounds.midX, y: 0)
+            island.transform = CATransform3DMakeScale(bounds.width / shape.width, bounds.height / shape.height, 1)
+        }
     }
 
     func show(_ cover: Cover?, in colors: IslandLook.Colors) {
-        let (middle, size) = look.light(for: .words, colors, in: look.place(for: .words, isSwollen: false).shape)
+        let (middle, size) = look.light(for: .words, colors, in: shape)
         CATransaction.withoutActions {
             light.layer.position = middle
             light.layer.transform = CATransform3DMakeScale(size.width, size.height, 1)
@@ -60,61 +154,8 @@ final class IslandPreviewView: NSView {
         guard let cover else { return }
         if cover != self.cover {
             self.cover = cover
-            picture.contents = cover.image
-            bars.forEach { $0.backgroundColor = cover.tint }
             light.show(cover)
         }
         light.set(isShown: true, isTurning: false, isBright: colors == .bright)
-    }
-
-    private func build(in root: CALayer) {
-        let place = look.place(for: .words, isSwollen: false)
-        let top = CGPoint(x: IslandView.width / 2, y: 0)
-        let outline = CAShapeLayer()
-        island.anchorPoint = CGPoint(x: 0.5, y: 0)
-        island.bounds = CGRect(x: 0, y: 0, width: IslandView.width, height: look.height)
-        island.transform = CATransform3DMakeScale(zoom, zoom, 1)
-        island.backgroundColor = .black
-        outline.path = place.shape.path(from: top)
-        island.mask = outline
-        root.addSublayer(island)
-
-        shade.frame = island.bounds
-        shade.locations = look.shadeLocations
-        island.addSublayer(light.layer)
-        island.addSublayer(shade)
-
-        // A real display has no picture here.
-        let notch = CAShapeLayer()
-        notch.path = look.place(for: .hidden, isSwollen: false).shape.path(from: top)
-        island.addSublayer(notch)
-
-        picture.frame = CGRect(origin: place.cover.origin, size: CGSize(width: 20, height: 20))
-        picture.cornerRadius = 4
-        picture.masksToBounds = true
-        island.addSublayer(picture)
-        for (index, height) in [7.0, 14, 9, 5].enumerated() {
-            let bar = bars[index]
-            bar.frame = CGRect(
-                x: place.bars.origin.x + CGFloat(index) * 5, y: place.bars.origin.y + (16 - height) / 2, width: 3, height: height
-            )
-            bar.cornerRadius = 1.5
-            island.addSublayer(bar)
-        }
-
-        let lines = [["Colors ", "of ", "the ", "evening"], ["melt ", "into ", "the ", "sea"]]
-        for (index, words) in lines.prefix(look.showsNext ? 2 : 1).enumerated() {
-            let line = Lyrics.Line(words: words.enumerated().map { place, text in
-                Lyrics.Word(text: text, start: Double(place) / 2, end: Double(place + 1) / 2)
-            }, isExact: true)
-            let row = LyricLine(line, layout: LyricLayout(words: words, style: look.rowStyle), scale: look.scale, isCalm: false)
-            row.layer.anchorPoint = CGPoint(x: 0.5, y: 0)
-            row.layer.position = CGPoint(x: top.x, y: look.rowBox.minY + look.rowTop(away: index))
-            if index > 0 { row.layer.transform = CATransform3DMakeScale(look.nextScale, look.nextScale, 1) }
-            // The song stands still in the middle of the first line.
-            row.follow(SongClock(position: 1.2, rate: 0))
-            row.setSharp(index == 0, .none)
-            island.addSublayer(row.layer)
-        }
     }
 }
