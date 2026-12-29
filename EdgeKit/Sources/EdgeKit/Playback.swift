@@ -92,25 +92,40 @@ public struct Playback: Sendable, Equatable, Codable {
         return corrected
     }
 
-    /// Picks what a slide should move through, and what a tap should play or pause.
+    /// Picks what a slide should move through, and what a tap should play or pause. Best first, because not all
+    /// of them can be reached.
     ///
     /// macOS calls one player the active one. That can be a paused video whose window was merely clicked,
     /// while something else can be heard. So what plays in the app in front comes first, then anything else
     /// that plays. A paused player in front only comes before that when it is the active one, or when it was
     /// controlled last: whoever pauses a video wants the next tap to play it again.
     ///
+    /// When nothing plays, it's the player someone looks at, and then the one that was used last.
+    ///
     /// - Parameters:
     ///   - found: All known players, starting with the active one.
     ///   - front: The bundle identifier of the app in front.
     ///   - last: What was controlled last.
-    public static func pick(from found: [Playback], front: String?, last: MediaPlayer? = nil) -> Playback? {
-        let active = found.first
-        let inFront = found.filter { playback in front.map(playback.player.belongs) ?? false }
-        return inFront.first { $0.rate > 0 }
-            ?? inFront.first { $0.player == active?.player || $0.player.process == last?.process }
-            ?? found.first { $0.rate > 0 }
-            ?? inFront.first
-            ?? active
+    ///   - uses: When each process was heard or controlled last.
+    public static func order(
+        _ found: [Playback], front: String?, last: MediaPlayer? = nil, uses: [Int32: Double] = [:]
+    ) -> [Playback] {
+        func isInFront(_ playback: Playback) -> Bool { front.map(playback.player.belongs) ?? false }
+        let sorted = found.enumerated().sorted { one, other in
+            let times = (uses[one.element.player.process] ?? 0, uses[other.element.player.process] ?? 0)
+            return times.0 == times.1 ? one.offset < other.offset : times.0 > times.1
+        }.map(\.element)
+        let inFront = sorted.filter(isInFront)
+        guard let playing = sorted.first(where: { $0.rate > 0 }) else {
+            return inFront + sorted.filter { !isInFront($0) }
+        }
+        let active = found.first?.player
+        // Nothing else may start while something plays.
+        return [
+            inFront.first { $0.rate > 0 }
+                ?? inFront.first { $0.player == active || $0.player.process == last?.process }
+                ?? playing
+        ]
     }
 }
 

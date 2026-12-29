@@ -48,13 +48,18 @@ struct IslandLook {
     /// The cover is as high as the menu bar allows, and grows to its full size on the page.
     private static let small: CGFloat = 20 / 52
 
-    /// The corners of the notch itself, measured on a MacBook Air. The radii don't come from macOS, but they grow
-    /// with the notch when the display is set to show larger text.
-    private static let corner: CGFloat = 10.2 / 32
-    private static let ear: CGFloat = 5.6 / 32
+    /// The curve of the notch itself, measured on a MacBook Air: macOS doesn't tell it. Higher shapes have the
+    /// same curve, only larger. It grows slower than they do, as otherwise the page would be all corners.
+    private func shape(_ width: CGFloat, _ height: CGFloat, around notch: CGSize) -> IslandShape {
+        let size = pow(height / notch.height, Self.growth)
+        return IslandShape(
+            width: width, height: height, radius: notch.height * 10.2 / 32 * size, ear: notch.height * 5.6 / 32 * size
+        )
+    }
+
+    private static let growth = 0.55
 
     private func aroundNotch(of notch: CGSize, for stage: Stage) -> Place {
-        let radius = notch.height * Self.corner, ear = notch.height * Self.ear
         let middle = IslandView.width / 2
         let coverY = (notch.height - 20) / 2, barsY = (notch.height - 16) / 2
         func besideCamera(_ width: CGFloat, inset: CGFloat) -> (Spot, Spot) {
@@ -66,17 +71,13 @@ struct IslandLook {
         switch stage {
         case .hidden:
             let (cover, bars) = besideCamera(notch.width, inset: 8)
-            return Place(
-                shape: IslandShape(width: notch.width, height: notch.height, radius: radius, ear: ear), cover: cover, bars: bars
-            )
+            return Place(shape: shape(notch.width, notch.height, around: notch), cover: cover, bars: bars)
         case .words:
             let width = max(408, notch.width + 106)
-            let (cover, bars) = besideCamera(width, inset: 11.5)
-            return Place(
-                shape: IslandShape(width: width, height: notch.height + 72, radius: radius, ear: ear), cover: cover, bars: bars
-            )
+            let (cover, bars) = besideCamera(width, inset: 14)
+            return Place(shape: shape(width, notch.height + 72, around: notch), cover: cover, bars: bars)
         case .page:
-            return page(radius: radius, ear: ear)
+            return page(shape(460, notch.height + 306, around: notch))
         }
     }
 
@@ -92,13 +93,13 @@ struct IslandLook {
                 shape: IslandShape(width: 400, height: 44, radius: 22),
                 cover: Spot(origin: CGPoint(x: 92, y: 10), scale: 24 / 52), bars: Spot(origin: CGPoint(x: 446, y: 14))
             )
-        case .page: page(radius: 22, ear: 0)
+        case .page: page(IslandShape(width: 460, height: top + 306, radius: 30))
         }
     }
 
-    private func page(radius: CGFloat, ear: CGFloat) -> Place {
+    private func page(_ shape: IslandShape) -> Place {
         Place(
-            shape: IslandShape(width: 460, height: top + 306, radius: radius, ear: ear),
+            shape: shape,
             cover: Spot(origin: CGPoint(x: 72, y: top + 12)), bars: Spot(origin: CGPoint(x: 470, y: top + 30))
         )
     }

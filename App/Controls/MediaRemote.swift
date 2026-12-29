@@ -113,7 +113,7 @@ enum MediaRemote {
         const type = (name) => $.NSClassFromString(name);
         const key = (name) => 'kMRMediaRemoteNowPlayingInfo' + name;
 
-        function playback(item, client, namesSong) {
+        function playback(item, client, namesSong, isPaused) {
             if (item.isNil() || item.nowPlayingInfo.isNil()) return [];
             const value = (name, missing) => {
                 const value = item.nowPlayingInfo.valueForKey(key(name));
@@ -138,7 +138,7 @@ enum MediaRemote {
                 },
                 duration: value('Duration', 0),
                 elapsed: value('ElapsedTime', 0),
-                rate: value('PlaybackRate', 0),
+                rate: isPaused ? 0 : value('PlaybackRate', 0),
                 reportedAt: value('Timestamp', Date.now() / 1000),
                 isSoundOnly: isSound || kind != 'video' && text('Album') != '',
             };
@@ -150,7 +150,14 @@ enum MediaRemote {
             const request = type('MRNowPlayingRequest');
             const path = request.localNowPlayingPlayerPath;
             if (path.isNil() || path.client.isNil()) return [];
-            return playback(request.localNowPlayingItem, path.client, namesSong);
+            // An iPhone that was paused goes on saying that it plays, but not in its answer.
+            const isPaused = !request.localIsPlaying && hasPaused(answer(path));
+            return playback(request.localNowPlayingItem, path.client, namesSong, isPaused);
+        }
+
+        // Paused or stopped. Not every player says what it does.
+        function hasPaused(response) {
+            return !response.isNil() && [2, 3].includes(Number(response.playbackState));
         }
 
         function pathTo(process, bundle) {
@@ -163,6 +170,7 @@ enum MediaRemote {
             const destination = type('MRDestination').alloc.initWithPlayerPath(path);
             const configuration = type('MRNowPlayingControllerConfiguration').alloc.initWithDestination(destination);
             configuration.requestPlaybackQueue = true;
+            configuration.requestPlaybackState = true;
             configuration.singleShot = true;
             if (coverSize) {
                 const request = type('MRPlaybackQueueRequest').alloc.initWithRange($.NSMakeRange(0, 1));
@@ -173,9 +181,9 @@ enum MediaRemote {
             }
             const controller = type('MRNowPlayingController').alloc.initWithConfiguration(configuration);
             controller.beginLoadingUpdates;
-            const rounds = coverSize ? 200 : 20;
+            const rounds = coverSize ? 1000 : 100;
             for (let i = 0; i < rounds && controller.response.isNil() && controller.lastError.isNil(); i++) {
-                $.NSThread.sleepForTimeInterval(0.01);
+                $.NSThread.sleepForTimeInterval(0.002);
             }
             return controller.response;
         }
@@ -188,7 +196,7 @@ enum MediaRemote {
             return playback(
                 response._mostRelevantItem,
                 known.isNil() || known.client.isNil() ? path.client : known.client,
-                namesSong
+                namesSong, hasPaused(response)
             );
         }
 

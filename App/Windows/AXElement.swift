@@ -175,6 +175,32 @@ nonisolated struct AXElement: @unchecked Sendable {
     /// The names a website's own code uses for one of its parts.
     var classes: [String] { value("AXDOMClassList") as? [String] ?? [] }
 
+    // MARK: - Menus
+
+    enum Shortcut {
+        case space, commandLeft, commandRight
+    }
+
+    /// Everything in the menus of an app. Submenus aren't included.
+    var menuItems: [AXElement] {
+        let menus = element(kAXMenuBarAttribute)?.children.flatMap(\.children) ?? []
+        return menus.flatMap(\.children)
+    }
+
+    /// Only the ones that players use.
+    var shortcut: Shortcut? {
+        // Without any other bit, 0 stands for ⌘ alone. 8 stands for no ⌘.
+        guard let modifiers = value(kAXMenuItemCmdModifiersAttribute) as? Int, modifiers == 0 || modifiers == 8 else { return nil }
+        let key = value(kAXMenuItemCmdVirtualKeyAttribute) as? Int
+        let glyph = value(kAXMenuItemCmdGlyphAttribute) as? Int
+        if modifiers == 8 {
+            let isSpace = key == 49 || glyph == 9 || value(kAXMenuItemCmdCharAttribute) as? String == " "
+            return isSpace ? .space : nil
+        }
+        if key == 123 || glyph == 100 { return .commandLeft }
+        return key == 124 || glyph == 101 ? .commandRight : nil
+    }
+
     // MARK: - Attributes
 
     private var children: [AXElement] {

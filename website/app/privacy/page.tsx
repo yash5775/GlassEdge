@@ -14,7 +14,7 @@ const LOOKS_AT = [
   ['Pointer', 'Clicks, scrolling and movement, to swipe windows and to hold the pointer still while you slide.'],
   ['Keyboard', 'When you last pressed a key, so your palm changes nothing while you type, and whether Fn, ⇧ or ⌥ is held down. It doesn’t see what you type. If you switch on the window shortcuts, macOS tells it when you press one of those.'],
   ['Windows', 'Where windows and Dock icons are, how large they are, and which app they belong to. Not what is in them.'],
-  ['Music and video', 'Which app is playing, how long the song or video is, and where it is now. If you switch on lyrics, also its name, artist, album and cover. For YouTube in Safari, it looks for the page’s own play and next buttons.'],
+  ['Music and video', 'Which app is playing, how long the song or video is, and where it is now. If you switch on lyrics, also its name, artist, album and cover. For YouTube in Safari, it looks for the page’s own play and next buttons, and in other apps for the play item in their menu. While it runs, it remembers which app you listened to last.'],
   ['Sound and light', 'The volume, the brightness, the keyboard light, and whether the microphone is muted. It never listens to the microphone.'],
 ];
 

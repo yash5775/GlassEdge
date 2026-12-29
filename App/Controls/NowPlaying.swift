@@ -28,6 +28,7 @@ final class NowPlaying {
     }
 
     private let display = SeekDisplay()
+    private let history = AudioHistory()
     private var slide: Slide?
     private var following: Task<Void, Never>?
     private var sending: Task<Void, Never>?
@@ -48,23 +49,59 @@ final class NowPlaying {
         sending = Task {
             await previous?.value
             let found = await refresh()
-            guard let active = found.first?.player, let target = pick(from: found) else { return }
-            player = target.player
-            let isActive = target.player == active
-            // Websites seldom tell macOS how to get to the next video, but most have a button for it.
-            if target.player.isSafari, !isActive || command != .playPause,
-               await PageButton.press(command, of: target.player) { return }
-            guard isActive else {
-                display.explain(that: active, keepsControlsFrom: target.player, isPlaying: target.rate > 0)
+            let active = found.first?.player
+            let uses = history.times
+            let latest = found.map(\.player).filter { uses[$0.process] != nil }.max { uses[$0.process]! < uses[$1.process]! }
+            for target in order(found + unknownVideos(besides: found)) {
+                let isLatest = target.player == latest
+                if await press(command, on: target, isActive: target.player == active, isLatest: isLatest) {
+                    player = target.player
+                    history.add(target.player)
+                    return
+                }
+                // This one was meant, so nothing else may start instead. Others may be long forgotten, like a
+                // video in a tab behind the page someone reads.
+                guard let active, target.rate > 0 || isLatest else { continue }
+                if target.player.isSafari {
+                    display.explainHiddenVideo(in: target.player)
+                } else {
+                    display.explain(that: active, keepsControlsFrom: target.player, isPlaying: target.rate > 0)
+                }
                 display.hide()
                 return
             }
-            let code: MediaRemote.Command = switch command {
-            case .playPause: .playPause
-            case .next: .next
-            case .previous: .previous
-            }
-            MediaRemote.send(code)
+            if active != nil { MediaRemote.send(command.code) }
+        }
+    }
+
+    /// - Parameters:
+    ///   - isActive: Whether macOS passes commands to it.
+    ///   - isLatest: Whether it was used last.
+    /// - Returns: Whether it was the right one, and could be reached.
+    private func press(_ command: MediaCommand, on target: Playback, isActive: Bool, isLatest: Bool) async -> Bool {
+        let player = target.player
+        if player.isSafari {
+            // Websites seldom tell macOS how to get to the next video, but most have a button for it. And macOS
+            // may know a video in another tab, while someone wants to play the one they see.
+            let isSeen = target.rate == 0 && player.app == front?.bundleIdentifier
+            if !isActive || command != .playPause || isSeen, await PageButton.press(command, of: player) { return true }
+            // Only the app is in front then. Its video is in a tab that can't be seen.
+            if isSeen, !isLatest { return false }
+        } else if !isActive, !player.isAirPlay, await MenuButton.press(command, of: player) {
+            return true
+        }
+        guard isActive else { return false }
+        MediaRemote.send(command.code)
+        return true
+    }
+
+    /// macOS forgets a video in Safari when it hasn't played for a while, and doesn't know one that never did.
+    private func unknownVideos(besides found: [Playback]) -> [Playback] {
+        var players = history.players.filter { $0.isSafari && $0.app.map(PageButton.isSafari) == true }
+        if let page = front.flatMap(PageButton.inPage) { players.append(page) }
+        var apps = Set(found.filter(\.player.isSafari).map(\.player.app))
+        return players.filter { apps.insert($0.app).inserted }.map {
+            Playback(player: $0, duration: 0, elapsed: 0, rate: 0, reportedAt: 0)
         }
     }
 
@@ -78,7 +115,7 @@ final class NowPlaying {
             await previous?.value
             defer { if self.slide === slide { display.hide() } }
             let found = await refresh()
-            guard let playback = pick(from: found)?.corrected(by: landing),
+            guard let playback = order(found).first?.corrected(by: landing),
                   playback.duration > 1
             else { return }
             player = playback.player
@@ -186,7 +223,10 @@ final class NowPlaying {
 
     /// Looks again whenever sound starts or stops, which costs nothing in between.
     func observe() {
-        observeSystem(kAudioHardwarePropertyDefaultOutputDevice) { [weak self] in self?.observeOutput() }
+        history.start()
+        AudioObjectID(kAudioObjectSystemObject).observe(kAudioHardwarePropertyDefaultOutputDevice) { [weak self] in
+            self?.observeOutput()
+        }
         observeOutput()
     }
 
@@ -194,18 +234,9 @@ final class NowPlaying {
         soundChanged()
         guard let output = AudioDevice.output?.id, output != observedOutput else { return }
         observedOutput = output
-        observe(output, kAudioDevicePropertyDeviceIsRunningSomewhere) { [weak self] in
+        output.observe(kAudioDevicePropertyDeviceIsRunningSomewhere) { [weak self] in
             if self?.observedOutput == output { self?.soundChanged() }
         }
-    }
-
-    private func observeSystem(_ selector: AudioObjectPropertySelector, _ action: @escaping () -> Void) {
-        observe(AudioObjectID(kAudioObjectSystemObject), selector, action)
-    }
-
-    private func observe(_ object: AudioObjectID, _ selector: AudioObjectPropertySelector, _ action: @escaping () -> Void) {
-        var address = AudioObjectPropertyAddress(selector)
-        AudioObjectAddPropertyListenerBlock(object, &address, .main) { _, _ in MainActor.assumeIsolated(action) }
     }
 
     private func soundChanged() {
@@ -224,17 +255,33 @@ final class NowPlaying {
     /// - Returns: All players that matter, starting with the one macOS calls active.
     @discardableResult private func refresh() async -> [Playback] {
         let known = AudioSource.players
-        var others = known.map { MediaPlayer(process: $0.process, bundle: $0.bundle) }
+        var others = known.map(\.player) + history.players.prefix(5)
         if let player { others.append(player) }
-        let found = await MediaRemote.read(others: others)
+        // A film that was opened and never played isn't known from its sound.
+        if let front, let bundle = front.bundleIdentifier {
+            others.append(MediaPlayer(process: front.processIdentifier, bundle: bundle))
+        }
+        var processes: Set<pid_t> = []
+        let found = await MediaRemote.read(others: others.filter { processes.insert($0.process).inserted })
         hasMedia = !found.isEmpty
         guard AudioSource.isKnown else { return found }
         let audible = Set(known.filter(\.isAudible).map(\.process))
         return found.map { $0.corrected(audible: audible) }
     }
 
-    private func pick(from found: [Playback]) -> Playback? {
-        let front = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
-        return Playback.pick(from: found, front: front, last: player)
+    private var front: NSRunningApplication? { NSWorkspace.shared.frontmostApplication }
+
+    private func order(_ found: [Playback]) -> [Playback] {
+        Playback.order(found, front: front?.bundleIdentifier, last: player, uses: history.times)
+    }
+}
+
+private extension MediaCommand {
+    var code: MediaRemote.Command {
+        switch self {
+        case .playPause: .playPause
+        case .next: .next
+        case .previous: .previous
+        }
     }
 }

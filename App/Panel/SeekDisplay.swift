@@ -37,6 +37,13 @@ final class SeekDisplay {
         open()
     }
 
+    /// GlassEdge can only press the button of a video that can be seen.
+    func explainHiddenVideo(in player: MediaPlayer) {
+        let app = player.running?.localizedName ?? "Safari"
+        model.show(SeekModel.Note(title: "The video is out of sight", detail: "Show it in \(app), then tap again."), in: player)
+        open()
+    }
+
     private func open() {
         hiding?.cancel()
         hiding = nil

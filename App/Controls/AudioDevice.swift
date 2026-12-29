@@ -1,6 +1,7 @@
 import AppKit
 import AudioToolbox
 import CoreAudio
+import EdgeKit
 
 /// The speakers or the microphone in use.
 nonisolated struct AudioDevice {
@@ -76,7 +77,19 @@ nonisolated enum AudioSource {
         let process: pid_t
         let bundle: String
         var isAudible = true
+
+        /// Also tells which app a helper of Safari plays for.
+        var player: MediaPlayer {
+            var player = MediaPlayer(process: process, bundle: bundle)
+            if player.isSafari, let app = AudioSource.responsible?(process) {
+                player.app = NSRunningApplication(processIdentifier: app)?.bundleIdentifier
+            }
+            return player
+        }
     }
+
+    private static let responsible = PrivateFramework(path: "/usr/lib/libSystem.B.dylib").function(
+        "responsibility_get_pid_responsible_for_pid", as: (@convention(c) (pid_t) -> pid_t).self)
 
     /// Whether macOS tells what can be heard.
     static var isKnown: Bool { if #available(macOS 14.2, *) { true } else { false } }
@@ -85,12 +98,6 @@ nonisolated enum AudioSource {
     /// paused video would go unnoticed otherwise. Always empty before macOS 14.2, which doesn't tell.
     static var players: [App] {
         guard #available(macOS 14.2, *) else { return [] }
-        let system = AudioObjectID(kAudioObjectSystemObject)
-        var address = AudioObjectPropertyAddress(kAudioHardwarePropertyProcessObjectList)
-        var size: UInt32 = 0
-        guard AudioObjectGetPropertyDataSize(system, &address, 0, nil, &size) == noErr else { return [] }
-        var objects = [AudioObjectID](repeating: 0, count: Int(size) / MemoryLayout<AudioObjectID>.stride)
-        guard AudioObjectGetPropertyData(system, &address, 0, nil, &size, &objects) == noErr else { return [] }
         return objects.compactMap { object in
             var isAudible: UInt32 = 0
             var process: pid_t = 0
@@ -101,6 +108,18 @@ nonisolated enum AudioSource {
             let bundle = bundle(of: object)
             return bundle.hasPrefix("com.apple.WebKit") ? App(process: process, bundle: bundle, isAudible: false) : nil
         }
+    }
+
+    /// Every program that uses sound, as CoreAudio knows it.
+    @available(macOS 14.2, *)
+    static var objects: [AudioObjectID] {
+        let system = AudioObjectID(kAudioObjectSystemObject)
+        var address = AudioObjectPropertyAddress(kAudioHardwarePropertyProcessObjectList)
+        var size: UInt32 = 0
+        guard AudioObjectGetPropertyDataSize(system, &address, 0, nil, &size) == noErr else { return [] }
+        var objects = [AudioObjectID](repeating: 0, count: Int(size) / MemoryLayout<AudioObjectID>.stride)
+        guard AudioObjectGetPropertyData(system, &address, 0, nil, &size, &objects) == noErr else { return [] }
+        return objects
     }
 
     /// Browsers like Chrome play sound in a helper that they start themselves. macOS knows the browser as the
@@ -137,5 +156,13 @@ nonisolated enum AudioSource {
 nonisolated extension AudioObjectPropertyAddress {
     init(_ selector: AudioObjectPropertySelector, scope: AudioObjectPropertyScope = kAudioObjectPropertyScopeGlobal) {
         self.init(mSelector: selector, mScope: scope, mElement: kAudioObjectPropertyElementMain)
+    }
+}
+
+extension AudioObjectID {
+    /// Calls `action` whenever a property changes.
+    func observe(_ selector: AudioObjectPropertySelector, _ action: @escaping () -> Void) {
+        var address = AudioObjectPropertyAddress(selector)
+        AudioObjectAddPropertyListenerBlock(self, &address, .main) { _, _ in MainActor.assumeIsolated(action) }
     }
 }
