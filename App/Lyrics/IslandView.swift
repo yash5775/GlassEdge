@@ -7,8 +7,8 @@ struct LyricsScene: Equatable {
     var cover: Cover?
     var lyrics: Lyrics?
     var clock = SongClock()
-    /// Whether the cover's colors are strong behind the words, or soft.
-    var isBright = false
+    var size = IslandLook.Size.twoLines
+    var colors = IslandLook.Colors.soft
     /// Whether someone has put the words away, back into the notch.
     var isTucked = false
 }
@@ -42,7 +42,7 @@ final class IslandView: NSView {
     /// Called when the words are put away, and when they're wanted back.
     var onTuck: ((Bool) -> Void)?
 
-    private let look: IslandLook
+    private var look: IslandLook
     private var scene: LyricsScene?
     private var stage = IslandLook.Stage.hidden
     private var isPointedAt = false
@@ -92,6 +92,7 @@ final class IslandView: NSView {
     private let bars = CALayer()
     private let handle = CAShapeLayer()
     private let rowBox = CALayer()
+    private let rowFade = CAGradientLayer()
     private let page = CALayer()
     private let pageBox = CALayer()
     private let title = CATextLayer()
@@ -142,17 +143,26 @@ final class IslandView: NSView {
         }
         if new.isTucked { isPageOpen = false }
         if new.cover != old?.cover, let picture = new.cover { show(picture, isFirst: old?.cover == nil) }
-        if new.lyrics != old?.lyrics {
-            clearLines()
+        let isResized = new.size != look.size
+        if isResized {
+            look.size = new.size
+            placeRows()
+        }
+        if isResized || new.lyrics != old?.lyrics {
+            clearRows()
             rowTrack = new.lyrics.map { lyrics in
                 Track(lyrics.broken { [look] in look.rowStyle.width(of: $0) > look.rowRoom })
             }
+        }
+        if new.lyrics != old?.lyrics {
+            clearPage()
             pageTrack = new.lyrics.map(Track.init)
             pageLayouts = []
             if new.lyrics == nil { isPageOpen = false }
         }
         if new.clock != old?.clock { (Array(rows.values) + pageLines.values).forEach { $0.follow(new.clock) } }
         update()
+        if isResized { updateTrackingAreas() }
     }
 
     /// Shows the line that is sung now, and comes back when the next one starts.
@@ -207,14 +217,15 @@ final class IslandView: NSView {
         let hasColors = scene?.cover != nil && next != .hidden
             && !NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast
         colors.set("opacity", to: Float(hasColors ? clarity : 0), fade(hasColors ? 0.5 : 0.2))
+        let tone = scene?.colors ?? .soft
         if hasColors {
-            shade.set("colors", to: look.shade(for: next), old == .hidden ? .none : .ease(next == .page ? 0.5 : 0.22))
+            shade.set("colors", to: look.shade(for: next, tone), old == .hidden ? .none : .ease(next == .page ? 0.5 : 0.22))
         }
-        let (middle, size) = look.light(for: next, in: place.shape)
+        let (middle, size) = look.light(for: next, tone, in: place.shape)
         light.layer.set("position", to: NSValue(point: middle), move)
         light.layer.set("transform.scale.x", to: size.width, move)
         light.layer.set("transform.scale.y", to: size.height, move)
-        light.set(isShown: hasColors, isTurning: !isCalm, isBright: scene?.isBright == true && next == .words)
+        light.set(isShown: hasColors, isTurning: !isCalm, isBright: tone == .bright && next == .words)
         moveBars(next != .hidden && (scene?.clock.rate ?? 0) > 0 && !isCalm)
 
         // The words grow and shrink with the island, so that they stay between the cover and the bars.
@@ -307,17 +318,32 @@ final class IslandView: NSView {
         return row
     }
 
-    /// - Parameter away: 0 for the line that is sung, 1 for the next one, 2 for where that one comes from.
+    /// - Parameter away: 0 for the line that is sung, 1 for the next one.
     private func place(_ row: LyricLine, away: Int, isMoving: Bool) {
         let fit = min(1, look.rowRoom / row.layout.size.width)
-        let y = away < 0 ? look.rowTop - 22 : away == 0 ? look.rowTop : look.nextTop + CGFloat(away - 1) * 20
         let move = isMoving ? roll(after: away > 0 ? 0.05 : 0) : .none
         // Without the movement, a line that is over would only be in the way while it fades.
         let fade: Motion = isMoving && !(isCalm && away < 0) ? .ease(0.28) : .none
-        row.layer.set("position", to: NSValue(point: CGPoint(x: rowBox.bounds.midX, y: y)), move)
+        row.layer.set("position", to: NSValue(point: CGPoint(x: rowBox.bounds.midX, y: look.rowTop(away: away))), move)
         row.layer.set("transform.scale", to: fit * (away > 0 ? look.nextScale : 1), move)
         row.layer.set("opacity", to: Float(away == 0 || away == 1 && look.showsNext ? 1 : 0), fade)
         row.setSharp(away <= 0, fade)
+    }
+
+    private func clearRows() {
+        rows.values.forEach { $0.layer.removeFromSuperlayer() }
+        rows = [:]
+    }
+
+    /// Puts the box of the lines where they belong at this size.
+    private func placeRows() {
+        CATransaction.withoutActions {
+            let box = look.rowBox
+            rowBox.bounds.size = box.size
+            rowBox.position = CGPoint(x: box.midX, y: box.minY)
+            rowFade.frame = rowBox.bounds
+            rowFade.locations = [0, (look.rowFade / box.height) as NSNumber]
+        }
     }
 
     // MARK: - All words
@@ -376,9 +402,8 @@ final class IslandView: NSView {
         return line
     }
 
-    private func clearLines() {
-        (Array(rows.values) + pageLines.values).forEach { $0.layer.removeFromSuperlayer() }
-        rows = [:]
+    private func clearPage() {
+        pageLines.values.forEach { $0.layer.removeFromSuperlayer() }
         pageLines = [:]
         scroll = nil
     }
@@ -599,7 +624,7 @@ final class IslandView: NSView {
         colors.opacity = 0
         colors.addSublayer(light.layer)
         shade.frame = bounds
-        shade.locations = IslandLook.shadeSteps.map { ((look.top + IslandLook.shadeStart + $0 * IslandLook.shadeDepth) / bounds.height) as NSNumber }
+        shade.locations = look.shadeLocations
         colors.addSublayer(shade)
         body.addSublayer(colors)
 
@@ -635,8 +660,9 @@ final class IslandView: NSView {
         // Otherwise a picture of the old lines would stay and fade out whenever a line comes or goes.
         for box in [rowBox, pageBox] { box.actions = ["sublayers": NSNull()] }
         rowBox.anchorPoint = CGPoint(x: 0.5, y: 0)
-        rowBox.frame = look.rowBox
-        rowBox.masksToBounds = true
+        rowFade.colors = [CGColor.clear, CGColor.black]
+        rowBox.mask = rowFade
+        placeRows()
         rowBox.opacity = 0
         body.addSublayer(rowBox)
 

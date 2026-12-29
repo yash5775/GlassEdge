@@ -5,7 +5,8 @@ import EdgeKit
 final class LiveLyrics {
     struct Options: Equatable {
         var isEnabled = false
-        var isBright = false
+        var size = IslandLook.Size.twoLines
+        var colors = IslandLook.Colors.soft
         var isOnEveryDisplay = false
         var makesRoom = true
     }
@@ -56,7 +57,8 @@ final class LiveLyrics {
         self.options = options
         island.isOnEveryDisplay = options.isOnEveryDisplay
         island.makesRoom = options.makesRoom
-        island.scene?.isBright = options.isBright
+        island.scene?.size = options.size
+        island.scene?.colors = options.colors
         if options.isEnabled {
             soundChanged()
         } else {
@@ -171,7 +173,7 @@ final class LiveLyrics {
         }
         // Videos have more in their title than the name of the song.
         let name = first.artist.isEmpty ? track.song : first
-        island.scene = LyricsScene(song: name, isBright: options.isBright)
+        island.scene = LyricsScene(song: name, size: options.size, colors: options.colors)
 
         loading = Task {
             // Someone may be skipping through songs, and players tell about a new one piece by piece.

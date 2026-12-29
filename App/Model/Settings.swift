@@ -60,8 +60,8 @@ struct Settings: Codable, Equatable {
     // Lyrics
     /// Off until someone wants it, because the name of each song is sent to lrclib.net to find its words.
     var showsLyrics = false
-    /// Whether the colors of the cover are strong behind the words, or soft.
-    var brightLyrics = false
+    var lyricsSize = IslandLook.Size.twoLines
+    var lyricsLook = IslandLook.Colors.soft
     var lyricsOnEveryDisplay = false
     /// Whether windows move down a little, so that nothing of them is behind the words.
     var lyricsMakeRoom = true
@@ -89,8 +89,8 @@ struct Settings: Codable, Equatable {
 
     var lyrics: LiveLyrics.Options {
         .init(
-            isEnabled: showsLyrics, isBright: brightLyrics, isOnEveryDisplay: lyricsOnEveryDisplay,
-            makesRoom: lyricsMakeRoom
+            isEnabled: showsLyrics, size: lyricsSize, colors: lyricsLook,
+            isOnEveryDisplay: lyricsOnEveryDisplay, makesRoom: lyricsMakeRoom
         )
     }
 

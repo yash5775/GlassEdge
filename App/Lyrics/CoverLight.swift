@@ -17,8 +17,8 @@ final class CoverLight {
     private var change = Passage(from: 1, to: 1)
     /// 0 for soft colors, 1 for bright ones.
     private var brightness = Passage(from: 0, to: 0)
-    /// How long the colors have been moving. They begin somewhere else every time.
-    private var time = Double.random(in: 0...900)
+    /// How long the colors have been moving.
+    private var time: Double
     private var moving: Task<Void, Never>?
     private var surfaces: [(IOSurface, MTLTexture)] = []
 
@@ -48,8 +48,10 @@ final class CoverLight {
         return change.share(at: now) < 1 || brightness.share(at: now) < 1
     }
 
-    init(size: CGSize) {
+    /// - Parameter time: Where the movement begins. That's somewhere else every time.
+    init(size: CGSize, time: Double = .random(in: 0...900)) {
         self.size = size
+        self.time = time
         layer.frame = CGRect(origin: .zero, size: size)
         layer.contentsGravity = .resize
         layer.opacity = 0
@@ -68,9 +70,9 @@ final class CoverLight {
             region: MTLRegionMake2D(0, 0, Cover.side, Cover.side), mipmapLevel: 0, withBytes: cover.light,
             bytesPerRow: Cover.side * 8
         )
+        if new != nil { change = Passage(from: 0, to: 1, start: CACurrentMediaTime(), duration: 0.8) }
         old = new ?? texture
         new = texture
-        change = Passage(from: 0, to: 1, start: CACurrentMediaTime(), duration: 0.8)
         if moving == nil { Task { await draw() } }
     }
 
@@ -80,7 +82,8 @@ final class CoverLight {
         if isShown, brightness.to != (isBright ? 1 : 0) {
             let now = CACurrentMediaTime()
             let isSeen = (layer.presentation()?.superlayer?.opacity ?? 0) > 0
-            brightness = Passage(from: isSeen ? brightness.value(at: now) : isBright ? 1 : 0, to: isBright ? 1 : 0, start: now)
+            let new: Double = isBright ? 1 : 0
+            brightness = isSeen ? Passage(from: brightness.value(at: now), to: new, start: now) : Passage(from: new, to: new)
         }
         guard isShown, isTurning else {
             moving?.cancel()

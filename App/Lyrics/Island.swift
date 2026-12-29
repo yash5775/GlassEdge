@@ -33,7 +33,7 @@ final class Island {
             guard scene != oldValue else { return }
             if oldValue == nil { arrange() }
             panels.values.forEach { $0.show(shown) }
-            if scene?.lyrics != oldValue?.lyrics { makeRoom() }
+            if scene?.lyrics != oldValue?.lyrics || scene?.size != oldValue?.size { makeRoom() }
         }
     }
 

@@ -11,6 +11,26 @@ struct IslandLook {
         case page
     }
 
+    /// How much room the words take while they're sung.
+    enum Size: String, Codable, CaseIterable {
+        /// Only the line that is sung.
+        case oneLine
+        /// The next one is close below it.
+        case twoLines
+        /// Two lines too, in larger type and with more room around them.
+        case large
+    }
+
+    /// How the colors of the cover look behind the words that are sung. The page always has soft ones.
+    enum Colors: String, Codable, CaseIterable {
+        /// Black at the top, and soft colors that rise out of it.
+        case dark
+        /// Soft colors up to the edge of the display.
+        case soft
+        /// Strong ones.
+        case bright
+    }
+
     struct Spot {
         var origin: CGPoint
         var scale: CGFloat = 1
@@ -46,6 +66,7 @@ struct IslandLook {
     /// `nil` for displays without one.
     let notch: CGSize?
     let scale: CGFloat
+    var size = Size.twoLines
 
     var hasNotch: Bool { notch != nil }
     /// Where things may begin on the page. The camera is above that.
@@ -61,7 +82,7 @@ struct IslandLook {
         var place = notch.map { aroundNotch(of: $0, for: stage) } ?? floating(for: stage)
         if isSwollen {
             place.shape.width += 10
-            place.shape.height += stage == .words ? 11 : 3
+            place.shape.height += stage == .words ? rows.swell : 3
             if !hasNotch { place.shape.radius += 1.5 }
         }
         return place
@@ -80,8 +101,6 @@ struct IslandLook {
     }
 
     private static let growth = 0.55
-    /// Below the notch: just enough for two lines, so that the island takes little of the display.
-    private static let wordsHeight: CGFloat = 38
 
     private func aroundNotch(of notch: CGSize, for stage: Stage) -> Place {
         let middle = IslandView.width / 2
@@ -97,9 +116,9 @@ struct IslandLook {
             let (cover, bars) = besideCamera(notch.width, inset: 8)
             return Place(shape: shape(notch.width, notch.height, around: notch), cover: cover, bars: bars)
         case .words:
-            let width = max(350, notch.width + 106)
+            let width = max(rows.width, notch.width + 106)
             let (cover, bars) = besideCamera(width, inset: 14)
-            return Place(shape: shape(width, notch.height + Self.wordsHeight, around: notch), cover: cover, bars: bars)
+            return Place(shape: shape(width, notch.height + rows.height, around: notch), cover: cover, bars: bars)
         case .page:
             return page(shape(460, notch.height + 306, around: notch))
         }
@@ -112,9 +131,14 @@ struct IslandLook {
                 shape: IslandShape(width: 84, height: 32, radius: 16),
                 cover: Spot(origin: CGPoint(x: 250, y: 6), scale: Self.small), bars: Spot(origin: CGPoint(x: 292, y: 8))
             )
+        case .words where size == .large:
+            Place(
+                shape: IslandShape(width: rows.width, height: rows.height, radius: 22),
+                cover: Spot(origin: CGPoint(x: 92, y: 10), scale: 24 / 52), bars: Spot(origin: CGPoint(x: 446, y: 14))
+            )
         case .words:
             Place(
-                shape: IslandShape(width: 400, height: 36, radius: 18),
+                shape: IslandShape(width: rows.width, height: rows.height, radius: 18),
                 cover: Spot(origin: CGPoint(x: 90, y: 8), scale: Self.small), bars: Spot(origin: CGPoint(x: 448, y: 10))
             )
         case .page: page(IslandShape(width: 460, height: top + 306, radius: 30))
@@ -135,9 +159,10 @@ struct IslandLook {
 
     /// Where the middle of the colors is, and how much smaller they are. The page shows a part of them. Around the
     /// words there is so little room that this part would be nearly one color, so all of them are squeezed into it.
-    func light(for stage: Stage, in shape: IslandShape) -> (middle: CGPoint, scale: CGSize) {
+    /// Dark ones stay as they are on the page.
+    func light(for stage: Stage, _ colors: Colors, in shape: IslandShape) -> (middle: CGPoint, scale: CGSize) {
         let full = Self.lightSize, middle = IslandView.width / 2
-        guard stage != .page else { return (CGPoint(x: middle, y: full.height / 2), CGSize(width: 1, height: 1)) }
+        guard stage != .page, colors != .dark else { return (CGPoint(x: middle, y: full.height / 2), CGSize(width: 1, height: 1)) }
         return (
             CGPoint(x: middle, y: shape.height / 2),
             CGSize(width: (shape.width + 4) / 1.9 / full.height, height: shape.height / 0.8 / full.height)
@@ -145,23 +170,63 @@ struct IslandLook {
     }
 
     /// What lies over the colors. On the page it stays black around the camera, like the notch itself, and the
-    /// colors rise out of it. Many small steps make a slope without a visible beginning or end. The words have no
-    /// room for that, so their colors go up to the edge of the display.
-    func shade(for stage: Stage) -> [CGColor] {
-        guard hasNotch, stage == .page else { return Self.shadeSteps.map { _ in .clear } }
-        return Self.shadeSteps.map { CGColor(gray: 0, alpha: 1 - $0 * $0 * (3 - 2 * $0)) }
+    /// colors rise out of it. Many small steps make a slope without a visible beginning or end. The words have
+    /// little room for that, so only dark colors have it there, and it ends at the lower edge of the island.
+    func shade(for stage: Stage, _ colors: Colors) -> [CGColor] {
+        guard stage == .page ? hasNotch : colors == .dark else { return Self.shadeSteps.map { _ in .clear } }
+        let depth = stage == .page
+            ? Self.shadeDepth : place(for: .words, isSwollen: false).shape.height + 2 - top - Self.shadeStart
+        return Self.shadeSteps.map { step in
+            let share = min(step * Self.shadeDepth / depth, 1)
+            return CGColor(gray: 0, alpha: 1 - share * share * (3 - 2 * share))
+        }
     }
 
-    /// Where the slope begins, from the lower edge of the camera, and how long it is.
-    static let shadeStart: CGFloat = -12
-    static let shadeDepth: CGFloat = 104
-    static let shadeSteps: [CGFloat] = (0...16).map { CGFloat($0) / 16 }
+    /// Where its steps are, in shares of the height of the page.
+    var shadeLocations: [NSNumber] {
+        Self.shadeSteps.map { ((top + Self.shadeStart + $0 * Self.shadeDepth) / height) as NSNumber }
+    }
+
+    /// Where the slope begins, from the lower edge of the camera, and how long it can be.
+    private static let shadeStart: CGFloat = -12
+    private static let shadeDepth: CGFloat = 104
+    private static let shadeSteps: [CGFloat] = (0...16).map { CGFloat($0) / 16 }
 
     // MARK: - Words
 
+    /// The measurements of the words while they're sung.
+    private struct Rows {
+        /// Of the island. The height begins below the notch.
+        var width: CGFloat
+        var height: CGFloat
+        var type: CGFloat
+        var lineHeight: CGFloat
+        var blur: CGFloat = 0.9
+        var top: CGFloat
+        /// Where the next line waits, smaller. There is only room for it below a notch.
+        var next: CGFloat?
+        /// What stays free on both sides of a line together.
+        var margin: CGFloat
+        /// How much higher the island gets while it's pointed at, to make room for the handle.
+        var swell: CGFloat
+    }
+
+    private var rows: Rows {
+        switch (size, hasNotch) {
+        case (.oneLine, true): Rows(width: 408, height: 28, type: 17, lineHeight: 24, top: 0, margin: 36, swell: 9)
+        // Just enough for two lines, so that the island takes little of the display.
+        case (.twoLines, true):
+            Rows(width: 350, height: 38, type: 16, lineHeight: 22, blur: 0.4, top: -2, next: 17, margin: 32, swell: 11)
+        case (.large, true):
+            Rows(width: 408, height: 72, type: 19, lineHeight: 26, top: 5, next: 32, margin: 44, swell: 3)
+        case (.large, false): Rows(width: 400, height: 44, type: 17, lineHeight: 26, top: 9, margin: 100, swell: 11)
+        case (_, false): Rows(width: 400, height: 36, type: 16, lineHeight: 24, top: 6, margin: 114, swell: 11)
+        }
+    }
+
     var rowStyle: LyricStyle {
         LyricStyle(
-            size: 16, weight: NSFont.Weight(0.35), lineHeight: hasNotch ? 22 : 24, tracking: -0.01, blur: 0.4,
+            size: rows.type, weight: NSFont.Weight(0.35), lineHeight: rows.lineHeight, tracking: -0.01, blur: rows.blur,
             dimmed: 0.62
         )
     }
@@ -170,19 +235,29 @@ struct IslandLook {
         LyricStyle(size: 27, weight: .bold, lineHeight: 33, tracking: -0.02, blur: 2)
     }
 
-    /// Where the words are while they're sung.
+    /// Where the words are while they're sung. Below a notch, a line that is over fades out as it goes up behind the
+    /// camera, so this begins a little higher.
     var rowBox: CGRect {
         let shape = place(for: .words, isSwollen: false).shape
-        return hasNotch
-            ? CGRect(x: (IslandView.width - shape.width) / 2, y: top, width: shape.width, height: Self.wordsHeight)
-            : CGRect(x: 94, y: 0, width: 372, height: 36)
+        return CGRect(
+            x: (IslandView.width - shape.width) / 2, y: shape.height - rows.height - rise,
+            width: shape.width, height: rows.height + rise
+        )
     }
 
+    private var rise: CGFloat { hasNotch ? 9 : 0 }
+    /// How far into the box lines are faded.
+    var rowFade: CGFloat { hasNotch ? rise + 3 : 0 }
+
     /// How long a line can be.
-    var rowRoom: CGFloat { hasNotch ? rowBox.width - 32 : 286 }
-    var rowTop: CGFloat { hasNotch ? -2 : 6 }
-    /// The next line waits below, smaller. There is only room for it below a notch.
-    var showsNext: Bool { hasNotch }
-    var nextTop: CGFloat { rowTop + (showsNext ? 19 : 22) }
+    var rowRoom: CGFloat { rowBox.width - rows.margin }
+    var showsNext: Bool { rows.next != nil }
     var nextScale: CGFloat { showsNext ? 0.8 : 1 }
+
+    /// The upper edge of a line in the box.
+    /// - Parameter away: 0 for the line that is sung, 1 for the next one, 2 for where that one comes from.
+    func rowTop(away: Int) -> CGFloat {
+        let step = rows.lineHeight, next = rows.next ?? rows.top + step
+        return rise + (away < 0 ? rows.top - step : away == 0 ? rows.top : next + CGFloat(away - 1) * step)
+    }
 }
