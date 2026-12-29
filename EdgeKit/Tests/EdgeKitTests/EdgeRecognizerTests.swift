@@ -76,12 +76,12 @@ struct SlideTests {
     }
 
     @Test func `switching media off leaves the swapped keyboard light on`() {
-        var f = Fingers { $0.swapTopAndBottom = true; $0.mediaEdge = .off }
+        var f = Fingers { $0.swapTopAndBottom = true; $0.mediaSlide = .off; $0.usesMediaButtons = false }
         f.land(x: 40, y: 2)
         f.move(dx: 40)
         #expect(f.events.contains(.slideBegan(.keyLight)))
 
-        var g = Fingers { $0.swapTopAndBottom = true; $0.mediaEdge = .off }
+        var g = Fingers { $0.swapTopAndBottom = true; $0.mediaSlide = .off; $0.usesMediaButtons = false }
         g.land(x: 40, y: 72)
         g.move(dx: 40)
         #expect(g.events.isEmpty)
@@ -326,7 +326,8 @@ struct RejectionTests {
     @Test func `switched-off edges stay quiet`() {
         var f = Fingers {
             $0.usesKeyLightEdge = false
-            $0.mediaEdge = .off
+            $0.mediaSlide = .off
+            $0.usesMediaButtons = false
             $0.corners = []
         }
         f.land(x: midX, y: top)
@@ -337,6 +338,86 @@ struct RejectionTests {
         f.lift()
         f.tap(x: midX, y: bottom)
         f.tap(x: midX, y: bottom)
+        #expect(f.events.isEmpty)
+    }
+}
+
+@Suite("While typing")
+struct TypingTests {
+    @Test func `slides, taps and corners do nothing`() {
+        var f = Fingers()
+        f.isTyping = true
+        f.land(x: right, y: 20)
+        f.move(dy: 30)
+        f.lift()
+        f.tap(x: midX, y: bottom)
+        f.tap(x: right, y: top)
+        f.tap(x: right, y: top)
+        #expect(f.events.isEmpty)
+    }
+
+    @Test func `a thumb that was on an edge before the first key doesn't slide`() {
+        var f = Fingers()
+        f.land(x: midX, y: bottom)
+        f.isTyping = true
+        f.hold(0.05)
+        f.move(dx: 20)
+        #expect(f.began.isEmpty)
+        // Still the same thumb, after the typing has stopped.
+        f.isTyping = false
+        f.move(dx: 20)
+        f.lift()
+        #expect(f.began.isEmpty)
+        #expect(f.commands.isEmpty)
+    }
+
+    @Test func `a palm that stays down afterwards does nothing until it lifts`() {
+        var f = Fingers()
+        f.isTyping = true
+        f.land(x: right, y: 20)
+        f.isTyping = false
+        f.hold(1)
+        f.move(dy: 30)
+        #expect(f.events.isEmpty)
+
+        f.lift()
+        f.land(x: right, y: 20)
+        f.move(dy: 20)
+        #expect(f.began == [.volume])
+    }
+
+    @Test func `a key ends a slide, once`() {
+        var f = Fingers()
+        f.land(x: right, y: 15)
+        f.move(dy: 20)
+        let steps = f.allSteps
+        f.isTyping = true
+        f.move(dy: 20)
+        f.isTyping = false
+        f.move(dy: 10)
+        f.lift()
+        #expect(f.allSteps == steps)
+        #expect(f.began == [.volume])
+        #expect(f.ended == [.volume])
+    }
+
+    @Test func `two taps with a key in between are not a double-tap`() {
+        var f = Fingers()
+        f.tap(x: right, y: top)
+        f.isTyping = true
+        f.hold(0.02)
+        f.isTyping = false
+        f.tap(x: right, y: top)
+        #expect(f.cornerTaps == [.cornerTap(.topRight, count: 1), .cornerTap(.topRight, count: 1)])
+    }
+
+    @Test func `two fingers don't slide either`() {
+        var f = Fingers { $0.slidesWithTwoFingers = true }
+        f.isTyping = true
+        f.land(1, x: right, y: 20)
+        f.land(2, x: right - 20, y: 20)
+        f.moveTogether([1, 2], dy: 20)
+        f.lift()
         #expect(f.events.isEmpty)
     }
 }
@@ -513,18 +594,8 @@ struct MediaTests {
         #expect(abs(try #require(f.lastScrub)) < 0.001)
     }
 
-    @Test func `direction can be reversed`() throws {
-        var f = Fingers { $0.reversesMedia = true }
-        f.land(x: 30, y: bottom)
-        f.move(dx: 61)
-        #expect(abs(try #require(f.lastScrub) + 0.5) < 0.001)
-        f.lift()
-        f.tap(x: 20, y: bottom)
-        #expect(f.commands == [.next])
-    }
-
     @Test func `one swipe skips one track`() {
-        var f = Fingers { $0.mediaEdge = .skip }
+        var f = Fingers { $0.mediaSlide = .skip }
         f.land(x: 30, y: bottom)
         f.move(dx: 80)
         f.lift()
@@ -534,10 +605,24 @@ struct MediaTests {
         #expect(f.commands == [.next, .previous])
     }
 
-    @Test func `a short swipe skips nothing`() {
-        var f = Fingers { $0.mediaEdge = .skip }
+    @Test(arguments: [0.5, 0.75, 2.0, 3.0])
+    func `a short swipe is enough at any sensitivity`(sensitivity: Double) {
+        var f = Fingers { $0.mediaSlide = .skip; $0.sensitivity = sensitivity }
+        f.land(x: 60, y: bottom)
+        f.move(dx: 9)
+        f.lift()
+        f.hold(0.05)
+        f.land(x: 60, y: bottom)
+        f.move(dx: -9)
+        f.lift()
+        #expect(f.commands == [.next, .previous])
+    }
+
+    @Test(arguments: [0.5, 3.0])
+    func `a finger that only drifts skips nothing`(sensitivity: Double) {
+        var f = Fingers { $0.mediaSlide = .skip; $0.sensitivity = sensitivity }
         f.land(x: 30, y: bottom)
-        f.move(dx: 12)
+        f.move(dx: 6)
         f.lift()
         #expect(f.commands.isEmpty)
     }
@@ -593,19 +678,47 @@ struct MediaTests {
         #expect(f.commands == [.playPause])
     }
 
-    @Test func `when swiping skips, only a double-tap plays`() {
-        var off = Fingers { $0.mediaEdge = .skip }
-        off.tap(x: midX, y: bottom)
-        off.tap(x: midX, y: bottom)
-        #expect(off.commands.isEmpty)
-
-        var on = Fingers {
-            $0.mediaEdge = .skip
-            $0.doubleTapToPlay = true
+    @Test(arguments: [EdgeConfig.MediaSlide.seek, .skip, .off])
+    func `the buttons work whatever a slide does`(slide: EdgeConfig.MediaSlide) {
+        var f = Fingers { $0.mediaSlide = slide }
+        for x in [20, midX, 100] {
+            f.tap(x: x, y: bottom)
+            f.hold(1)
         }
-        on.tap(x: 20, y: bottom)
-        on.tap(x: 20, y: bottom)
-        #expect(on.commands == [.playPause])
+        #expect(f.commands == [.previous, .playPause, .next])
+    }
+
+    @Test(arguments: [false, true])
+    func `without its slide the edge only takes taps`(takesTwoFingers: Bool) {
+        var f = Fingers { $0.mediaSlide = .off; $0.slidesWithTwoFingers = takesTwoFingers }
+        f.land(1, x: 30, y: bottom)
+        if takesTwoFingers { f.land(2, x: 50, y: bottom) }
+        f.moveTogether([1, 2], dx: 50)
+        f.lift()
+        #expect(f.began.isEmpty)
+        #expect(f.commands.isEmpty)
+
+        f.hold(1)
+        f.tap(x: 100, y: bottom)
+        #expect(f.commands == [.next])
+    }
+
+    @Test func `without its buttons the edge only slides`() throws {
+        var f = Fingers { $0.usesMediaButtons = false }
+        for x in [20, midX, midX, 100] { f.tap(x: x, y: bottom) }
+        #expect(f.commands.isEmpty)
+
+        f.land(x: 30, y: bottom)
+        f.move(dx: 61)
+        #expect(f.began == [.media])
+        #expect(abs(try #require(f.lastScrub) - 0.5) < 0.001)
+    }
+
+    @Test func `without the media slide, the side edge still starts in the corner`() {
+        var f = Fingers { $0.mediaSlide = .off }
+        f.land(x: right, y: bottom)
+        f.move(dy: 15)
+        #expect(f.began == [.volume])
     }
 }
 

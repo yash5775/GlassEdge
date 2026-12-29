@@ -62,7 +62,7 @@ final class EdgeController {
         }
         self.slide = slide
 
-        if control == .media, settings.seeks {
+        if control == .media, settings.mediaSlide == .seek {
             nowPlaying.sensitivity = settings.sensitivity
             nowPlaying.beginSeeking { [weak self] in self?.tick() }
         }

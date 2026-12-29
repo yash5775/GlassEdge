@@ -105,14 +105,18 @@ final class AppModel: ObservableObject {
         input.sharesTouches = isPanelOpen
         input.usesMouse = settings.usesMagicMouse
         input.hasMedia = nowPlaying.hasMedia
+        input.typingPause = settings.typingPause
         TouchInput.shared.apply(input)
 
-        swipes.apply(.init(windows: isActive && settings.windowSwipes, dock: isActive && settings.dockSwipes))
+        swipes.apply(.init(
+            windows: isActive && settings.windowSwipes, dock: isActive && settings.dockSwipes,
+            typingPause: settings.typingPause
+        ))
         linkedResizing.setEnabled(isActive && settings.linkedResizing)
         shortcuts.isEnabled = isActive && settings.windowShortcuts
         edges.pointer.setEnabled(isActive && settings.holdsPointer)
         // Looking at every click and scroll isn't free, so only do it when something needs it.
-        let needsFilter = !settings.corners.isEmpty || settings.usesMediaEdge || settings.windowSwipes
+        let needsFilter = !settings.corners.isEmpty || settings.edgeConfig.usesMediaButtons || settings.windowSwipes
             || settings.dockSwipes || settings.linkedResizing || settings.windowShortcuts
             || settings.usesMagicMouse || settings.slidesWithTwoFingers
         inputFilter.setEnabled(isActive && needsFilter)

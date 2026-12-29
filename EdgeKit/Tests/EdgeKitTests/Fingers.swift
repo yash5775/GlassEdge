@@ -9,6 +9,7 @@ struct Fingers {
 
     var recognizer: EdgeRecognizer
     var keys: HeldKeys = []
+    var isTyping = false
     private(set) var time = 0.0
     private(set) var events: [EdgeEvent] = []
     private var down: [Int: (x: Double, y: Double, diameter: Double)] = [:]
@@ -74,7 +75,7 @@ struct Fingers {
             Touch(id: id, x: finger.x / recognizer.pad.width, y: finger.y / recognizer.pad.height,
                   diameter: finger.diameter)
         }
-        events += recognizer.process(TouchFrame(time: time, touches: touches), keys: keys)
+        events += recognizer.process(TouchFrame(time: time, touches: touches), keys: keys, isTyping: isTyping)
     }
 
     // MARK: - Reading the result

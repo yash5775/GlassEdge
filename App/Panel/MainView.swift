@@ -74,9 +74,9 @@ struct MainView: View {
             }
             GridRow {
                 Tile(
-                    title: "Media", detail: model.settings.usesMediaEdge ? edgeName(isTop: model.settings.swapTopAndBottom) : "Off",
-                    symbol: "play.fill", isOn: model.settings.usesMediaEdge
-                ) { model.settings.usesMediaEdge.toggle() }
+                    title: "Media", detail: model.settings.isMediaOn ? edgeName(isTop: model.settings.swapTopAndBottom) : "Off",
+                    symbol: "play.fill", isOn: model.settings.isMediaOn
+                ) { model.settings.toggleMedia() }
                 if levels.keyLight != nil {
                     Tile(
                         title: "Key light",

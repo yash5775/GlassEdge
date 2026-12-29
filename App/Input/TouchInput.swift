@@ -26,6 +26,8 @@ nonisolated final class TouchInput: Sendable {
         var usesMouse = false
         /// Whether a tap on the media edge has something to control. If not, it stays a click.
         var hasMedia = false
+        /// How long, in seconds, touches do nothing after a key was pressed.
+        var typingPause = 0.0
     }
 
     private struct State {
@@ -134,21 +136,15 @@ nonisolated final class TouchInput: Sendable {
             state.currentDevice = state.devices.first { $0.reference == device }?.id ?? 0
             guard state.options.isActive else { return ([], state.options.sharesTouches) }
 
-            var events = state.recognizers[device]?.process(TouchFrame(time: time, touches: touches), keys: keys) ?? []
-            if events.first == .edgeTouched, Self.isTyping {
-                state.recognizers[device]?.disregard()
-                events = []
-            }
+            let events = state.recognizers[device]?.process(
+                TouchFrame(time: time, touches: touches), keys: keys,
+                isTyping: Typing.isGoingOn(pause: state.options.typingPause)
+            ) ?? []
             if events.contains(where: { $0.usesTap(hasMedia: state.options.hasMedia) }) { state.lastUsedTap = now }
             return (events, state.options.sharesTouches)
         }
         events.forEach { eventSink.yield($0) }
         if isShared { touchSink.yield(touches) }
-    }
-
-    /// Palms brush the edges of the trackpad while someone types.
-    private static var isTyping: Bool {
-        CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: .keyDown) < 0.5
     }
 
     // MARK: - Clicks

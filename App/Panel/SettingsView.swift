@@ -1,3 +1,4 @@
+import EdgeKit
 import SwiftUI
 
 struct SettingsView: View {
@@ -10,6 +11,7 @@ struct SettingsView: View {
             Form {
                 edges
                 sliding
+                typing
                 monitors
                 media
                 windows
@@ -85,6 +87,26 @@ struct SettingsView: View {
         }
     }
 
+    private var typing: some View {
+        Section("While Typing") {
+            Picker(selection: $model.settings.typingPause) {
+                Text("Off").tag(0.0)
+                Text("½ second").tag(0.5)
+                Text("1 second").tag(1.0)
+                Text("2 seconds").tag(2.0)
+                Text("5 seconds").tag(5.0)
+            } label: {
+                Text("Ignore touches")
+                Text(
+                    model.settings.typingPause > 0
+                        ? "Edges, corners and swipes wait after each key"
+                        : "Edges, corners and swipes work while you type"
+                )
+                .foregroundStyle(Color.detail)
+            }
+        }
+    }
+
     private var monitors: some View {
         Section("Displays") {
             toggle(
@@ -97,18 +119,33 @@ struct SettingsView: View {
 
     private var media: some View {
         Section("Media") {
+            Picker(selection: $model.settings.mediaSlide) {
+                Text("Seek").tag(EdgeConfig.MediaSlide.seek)
+                Text("Change track").tag(EdgeConfig.MediaSlide.skip)
+                Text("Off").tag(EdgeConfig.MediaSlide.off)
+            } label: {
+                Text("Slide")
+                Text(slideDetail).foregroundStyle(Color.detail)
+            }
             toggle(
-                "Slide to seek",
-                model.settings.seeks
-                    ? "Slide to move through a song or video. Tap left, middle or right for previous, play and next."
-                    : "Swipe for the next or previous track",
-                $model.settings.seeks
+                "Buttons",
+                "Tap left for previous, middle for play or pause, right for next",
+                $model.settings.usesMediaButtons
             )
-            toggle("Reverse direction", "Left goes forward", $model.settings.reversesMedia)
             toggle(
-                "Double-tap to play or pause", "A stray tap in the middle does nothing",
+                "Double-tap to play or pause",
+                model.settings.usesMediaButtons ? "A stray tap in the middle does nothing" : "Buttons are off",
                 $model.settings.doubleTapToPlay
             )
+            .disabled(!model.settings.usesMediaButtons)
+        }
+    }
+
+    private var slideDetail: String {
+        switch model.settings.mediaSlide {
+        case .seek: "Moves through a song or video"
+        case .skip: "A short swipe for the next or previous track"
+        case .off: "Sliding along this edge does nothing"
         }
     }
 

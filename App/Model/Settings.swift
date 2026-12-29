@@ -37,9 +37,13 @@ struct Settings: Codable, Equatable {
     var alwaysFine = false
     var monitorBrightness = true
 
+    // While typing
+    /// How long, in seconds, the trackpad's edges, corners and swipes do nothing after a key was pressed.
+    var typingPause = 1.0
+
     // Media
-    var seeks = true
-    var reversesMedia = false
+    var mediaSlide = EdgeConfig.MediaSlide.seek
+    var usesMediaButtons = true
     var doubleTapToPlay = false
 
     // Windows
@@ -54,6 +58,18 @@ struct Settings: Codable, Equatable {
     var usesMagicMouse = false
     var appearance = Appearance.automatic
     var checksForUpdates = true
+
+    /// Whether the media edge does anything. Its slide and its buttons can also be switched off one by one.
+    var isMediaOn: Bool { usesMediaEdge && (mediaSlide != .off || usesMediaButtons) }
+
+    mutating func toggleMedia() {
+        usesMediaEdge = !isMediaOn
+        // With both parts off, switching the edge on would change nothing.
+        if usesMediaEdge, !isMediaOn {
+            mediaSlide = .seek
+            usesMediaButtons = true
+        }
+    }
 
     var edgeConfig: EdgeConfig {
         var config = EdgeConfig()
@@ -70,8 +86,8 @@ struct Settings: Codable, Equatable {
         config.usesVolumeEdge = usesVolumeEdge
         config.usesBrightnessEdge = usesBrightnessEdge
         config.usesKeyLightEdge = usesKeyLightEdge
-        config.mediaEdge = !usesMediaEdge ? .off : seeks ? .seek : .skip
-        config.reversesMedia = reversesMedia
+        config.mediaSlide = usesMediaEdge ? mediaSlide : .off
+        config.usesMediaButtons = usesMediaEdge && usesMediaButtons
         config.doubleTapToPlay = doubleTapToPlay
         config.corners = Set(corners.keys)
         config.slidesWithTwoFingers = slidesWithTwoFingers
@@ -89,13 +105,23 @@ struct Settings: Codable, Equatable {
         guard let data = defaults.data(forKey: key), let saved = fields(of: data),
               let standard = (try? JSONEncoder().encode(Settings())).flatMap(fields),
               // Settings that were added since are missing from the saved ones.
-              let merged = try? JSONSerialization.data(withJSONObject: standard.merging(saved) { $1 })
+              let merged = try? JSONSerialization.data(withJSONObject: standard.merging(updated(saved)) { $1 })
         else { return Settings() }
         return (try? JSONDecoder().decode(Settings.self, from: merged)) ?? Settings()
     }
 
     func save(to defaults: UserDefaults = .standard) {
         defaults.set(try? JSONEncoder().encode(self), forKey: Self.key)
+    }
+
+    /// Up to version 1.1.1 one switch, `seeks`, decided about the slide and the buttons together. While it was
+    /// off, a swipe changed the track, and the only tap was the double-tap that plays.
+    private static func updated(_ saved: [String: Any]) -> [String: Any] {
+        guard saved["mediaSlide"] == nil, saved["seeks"] as? Bool == false else { return saved }
+        var saved = saved
+        saved["mediaSlide"] = EdgeConfig.MediaSlide.skip.rawValue
+        saved["usesMediaButtons"] = saved["doubleTapToPlay"] ?? false
+        return saved
     }
 
     private static func fields(of data: Data) -> [String: Any]? {

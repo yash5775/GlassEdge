@@ -1,10 +1,11 @@
 /// Everything that shapes how touches become edge events.
 public struct EdgeConfig: Sendable, Equatable {
-    public enum MediaEdge: Sendable {
+    /// What a slide along the media edge does.
+    public enum MediaSlide: String, Codable, Sendable {
         case off
         /// One swipe skips one track.
         case skip
-        /// Drag to move through the track; tap for previous, play or pause, next.
+        /// Drag to move through the track.
         case seek
     }
 
@@ -20,8 +21,9 @@ public struct EdgeConfig: Sendable, Equatable {
     public var usesVolumeEdge = true
     public var usesBrightnessEdge = true
     public var usesKeyLightEdge = true
-    public var mediaEdge = MediaEdge.seek
-    public var reversesMedia = false
+    public var mediaSlide = MediaSlide.seek
+    /// Taps on the media edge: previous on the left, play or pause in the middle, next on the right.
+    public var usesMediaButtons = true
     /// The middle of the media edge plays or pauses on a double-tap instead of a single one.
     public var doubleTapToPlay = false
     /// Corners that have an action.
@@ -51,7 +53,12 @@ public struct EdgeConfig: Sendable, Equatable {
         case .volume: usesVolumeEdge
         case .brightness: usesBrightnessEdge
         case .keyLight: usesKeyLightEdge
-        case .media: mediaEdge != .off
+        case .media: mediaSlide != .off || usesMediaButtons
         }
+    }
+
+    /// Whether a slide along an edge does anything. The media edge can have only its buttons.
+    func slides(_ edge: Edge) -> Bool {
+        isUsed(edge) && (control(for: edge) != .media || mediaSlide != .off)
     }
 }

@@ -34,7 +34,8 @@ public struct EdgeRecognizer: Sendable {
         static let doubleTapGap = 0.4
         /// A tap this soon after pointing is a click on whatever was pointed at.
         static let pointingPause = 0.7
-        static let skipTravel = 20.0
+        /// A swipe this long changes the track, at any sensitivity: it does one thing, however far it goes.
+        static let skipTravel = 8.0
         /// An older finger that stays within `restTravel` for `restTime` is resting.
         static let restTime = 0.3
         static let restTravel = 1.5
@@ -64,9 +65,19 @@ public struct EdgeRecognizer: Sendable {
     }
 
     /// Feeds in the next frame. Frames must arrive in time order.
-    public mutating func process(_ frame: TouchFrame, keys: HeldKeys = []) -> [EdgeEvent] {
+    ///
+    /// - Parameter isTyping: Whether someone is typing. Nothing counts then, a slide that is going on ends, and
+    ///   fingers that are down are left alone until they lift, however long that takes.
+    public mutating func process(_ frame: TouchFrame, keys: HeldKeys = [], isTyping: Bool = false) -> [EdgeEvent] {
         let touches = frame.touches.filter { $0.diameter < Tuning.palmDiameter }
         let landed = track(touches, at: frame.time)
+
+        if isTyping {
+            let events = endSlide()
+            phase = touches.isEmpty ? .idle : .ignoring
+            lastTap = nil
+            return events
+        }
 
         if !landed.isEmpty, !isSliding, let pair = pair(in: touches, at: frame.time) {
             phase = .watchingPair(pair.0, pair.1)
@@ -95,7 +106,7 @@ public struct EdgeRecognizer: Sendable {
     }
 
     /// Leaves a finger that is still being watched alone until it lifts. Call this when the pad was
-    /// physically pressed, because a finger that clicks isn't tapping, or while someone is typing.
+    /// physically pressed, because a finger that clicks isn't tapping.
     public mutating func disregard() {
         switch phase {
         case .watching, .watchingPair: phase = .ignoring
@@ -110,8 +121,11 @@ public struct EdgeRecognizer: Sendable {
             phase = .idle
             lastTap = nil
         }
-        if case .sliding(let slide) = phase { return [.slideEnded(slide.control)] }
-        return []
+        return endSlide()
+    }
+
+    private func endSlide() -> [EdgeEvent] {
+        if case .sliding(let slide) = phase { [.slideEnded(slide.control)] } else { [] }
     }
 
     // MARK: - Fingers
@@ -298,7 +312,7 @@ public struct EdgeRecognizer: Sendable {
               abs(a.startTime - b.startTime) <= Tuning.pairTime, a.start.distance(to: b.start) <= Tuning.pairGap,
               [a, b].contains(where: { finger in
                   let zone = zone(at: finger.start)
-                  return zone.side != nil || zone.cap != nil
+                  return zone.side != nil || zone.cap.map(config.slides) == true
               })
         else { return nil }
         return (active[0], active[1])
@@ -345,10 +359,10 @@ public struct EdgeRecognizer: Sendable {
                 slide.remainder -= isUp ? stepTravel : -stepTravel
             }
         case .media:
-            let travel = (place - slide.origin) * (config.reversesMedia ? -1 : 1)
-            if config.mediaEdge == .seek {
+            let travel = place - slide.origin
+            if config.mediaSlide == .seek {
                 events.append(.scrubbed(offset: travel / pad.width))
-            } else if !slide.hasSkipped, abs(travel) * config.sensitivity / 2 >= Tuning.skipTravel {
+            } else if !slide.hasSkipped, abs(travel) >= Tuning.skipTravel {
                 events.append(.skip(travel > 0 ? .next : .previous))
                 slide.hasSkipped = true
             }
@@ -365,17 +379,15 @@ public struct EdgeRecognizer: Sendable {
             return [.cornerTap(corner, count: tapCount(on: .corner(corner), at: time))]
         }
         // With "Tap to click", thumbs and pointing fingers click down here too. Leave those alone.
-        guard let cap = zone.cap, config.control(for: cap) == .media, allowsSlide(keys), fingers.isEmpty,
+        guard let cap = zone.cap, config.control(for: cap) == .media, config.usesMediaButtons,
+              allowsSlide(keys), fingers.isEmpty,
               finger.startTime - lastPointing > Tuning.pointingPause
         else { return [] }
 
         let third = finger.start.x / pad.width * 3
-        if config.mediaEdge == .seek {
-            if third < 1 { return [.mediaTap(config.reversesMedia ? .next : .previous)] }
-            if third > 2 { return [.mediaTap(config.reversesMedia ? .previous : .next)] }
-            if !config.doubleTapToPlay { return [.mediaTap(.playPause)] }
-        }
-        guard config.doubleTapToPlay else { return [] }
+        if third < 1 { return [.mediaTap(.previous)] }
+        if third > 2 { return [.mediaTap(.next)] }
+        guard config.doubleTapToPlay else { return [.mediaTap(.playPause)] }
         return tapCount(on: .play, at: time) == 2 ? [.mediaTap(.playPause)] : []
     }
 
@@ -434,7 +446,7 @@ public struct EdgeRecognizer: Sendable {
     private func edge(from start: Point, dx: Double, dy: Double) -> Edge? {
         let zone = zone(at: start)
         if abs(dy) >= abs(dx) * Tuning.slideDominance { return zone.side }
-        if abs(dx) >= abs(dy) * Tuning.slideDominance { return zone.cap }
+        if abs(dx) >= abs(dy) * Tuning.slideDominance { return zone.cap.flatMap { config.slides($0) ? $0 : nil } }
         return nil
     }
 

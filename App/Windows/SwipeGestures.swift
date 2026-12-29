@@ -17,6 +17,8 @@ nonisolated final class SwipeGestures: @unchecked Sendable {
     struct Options {
         var windows = false
         var dock = false
+        /// How long, in seconds, no swipe starts after a key was pressed.
+        var typingPause = 0.0
     }
 
     let events: AsyncStream<Event>
@@ -100,7 +102,9 @@ nonisolated final class SwipeGestures: @unchecked Sendable {
 
     private func findTarget(at point: CGPoint) -> Target? {
         let options = options.withLock { $0 }
-        guard options.dock || options.windows, !WindowList.hasOwnWindow(at: point) else { return nil }
+        guard options.dock || options.windows, !Typing.isGoingOn(pause: options.typingPause),
+              !WindowList.hasOwnWindow(at: point)
+        else { return nil }
         if options.dock, let item = dockItem(at: point) { return .dock(item) }
         if options.windows, let window = window(withTopAt: point) { return .window(window) }
         return nil

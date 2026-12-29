@@ -135,7 +135,7 @@ private struct LevelBar: View {
     }
 }
 
-/// The media edge, with what a tap on each part of it does.
+/// The media edge, with what a tap on each part of it does, or a slide if it has no buttons.
 private struct MediaBar: View {
     let settings: Settings
     let isActive: Bool
@@ -151,9 +151,9 @@ private struct MediaBar: View {
         .frame(maxWidth: .infinity)
         .frame(height: LevelBar.thickness)
         .background(isActive ? Color.accentColor : Color.primary.opacity(0.1), in: Capsule())
-        .opacity(settings.usesMediaEdge ? 1 : 0)
+        .opacity(settings.isMediaOn ? 1 : 0)
         .overlay {
-            if !settings.usesMediaEdge { Capsule().strokeBorder(Color.primary.opacity(0.1)) }
+            if !settings.isMediaOn { Capsule().strokeBorder(Color.primary.opacity(0.1)) }
         }
         .help(help)
         .accessibilityElement()
@@ -162,15 +162,20 @@ private struct MediaBar: View {
     }
 
     private var symbols: [String] {
-        let (left, right) = settings.reversesMedia
-            ? ("forward.fill", "backward.fill") : ("backward.fill", "forward.fill")
-        return settings.seeks || settings.doubleTapToPlay ? [left, "playpause.fill", right] : [left, right]
+        if settings.usesMediaButtons { ["backward.fill", "playpause.fill", "forward.fill"] }
+            else if settings.mediaSlide == .skip { ["backward.fill", "forward.fill"] }
+            else { ["arrow.left.and.right"] }
     }
 
     private var help: String {
-        if !settings.usesMediaEdge { "Off" }
-            else if settings.seeks { "Slide to move through what is playing, or tap for previous, play and next" }
-            else { "Swipe to change the track" }
+        guard settings.isMediaOn else { return "Off" }
+        let slide: String? = switch settings.mediaSlide {
+        case .seek: "Slide to move through what is playing"
+        case .skip: "Swipe to change the track"
+        case .off: nil
+        }
+        let tap = settings.usesMediaButtons ? "Tap for previous, play and next" : nil
+        return [slide, tap].compactMap(\.self).joined(separator: ". ")
     }
 }
 
@@ -267,7 +272,7 @@ private struct Readout: View {
     private var caption: String {
         guard isOn else { return "Edges are off" }
         return switch gesture {
-        case .slide(.media): settings.seeks ? "Moving through the track" : "Swipe to change the track"
+        case .slide(.media): settings.mediaSlide == .seek ? "Moving through the track" : "Swipe to change the track"
         case .slide(let control): control.title
         case .command(.previous): "Previous track"
         case .command(.playPause): "Play or pause"
