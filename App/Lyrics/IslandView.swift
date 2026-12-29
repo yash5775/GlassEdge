@@ -7,8 +7,8 @@ struct LyricsScene: Equatable {
     var cover: Cover?
     var lyrics: Lyrics?
     var clock = SongClock()
-    /// Whether the cover's colors are behind the words.
-    var hasColors = true
+    /// Whether the cover's colors are strong behind the words, or soft.
+    var isBright = false
     /// Whether someone has put the words away, back into the notch.
     var isTucked = false
 }
@@ -86,7 +86,7 @@ final class IslandView: NSView {
     private let body = CALayer()
     private let outline = CAShapeLayer()
     private let colors = CALayer()
-    private let light = CoverLight(size: CGSize(width: IslandView.width, height: 344))
+    private let light = CoverLight(size: IslandLook.lightSize)
     private let shade = CAGradientLayer()
     private let cover = CALayer()
     private let bars = CALayer()
@@ -204,11 +204,17 @@ final class IslandView: NSView {
         handle.set("position", to: NSValue(point: place.handle), move)
         showHandle()
 
-        let hasColors = scene?.hasColors == true && scene?.cover != nil && next != .hidden
+        let hasColors = scene?.cover != nil && next != .hidden
             && !NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast
         colors.set("opacity", to: Float(hasColors ? clarity : 0), fade(hasColors ? 0.5 : 0.2))
-        if hasColors { shade.set("colors", to: look.shade(for: next), old == .hidden ? .none : .ease(0.5)) }
-        light.set(isShown: hasColors, isTurning: !isCalm)
+        if hasColors {
+            shade.set("colors", to: look.shade(for: next), old == .hidden ? .none : .ease(next == .page ? 0.5 : 0.22))
+        }
+        let (middle, size) = look.light(for: next, in: place.shape)
+        light.layer.set("position", to: NSValue(point: middle), move)
+        light.layer.set("transform.scale.x", to: size.width, move)
+        light.layer.set("transform.scale.y", to: size.height, move)
+        light.set(isShown: hasColors, isTurning: !isCalm, isBright: scene?.isBright == true && next == .words)
         moveBars(next != .hidden && (scene?.clock.rate ?? 0) > 0 && !isCalm)
 
         // The words grow and shrink with the island, so that they stay between the cover and the bars.

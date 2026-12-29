@@ -10,10 +10,13 @@ import QuartzCore
 final class CoverLight {
     let layer = CALayer()
 
+    private let size: CGSize
     private var old: MTLTexture?
     private var new: MTLTexture?
-    /// When `new` began to replace `old`.
-    private var changed: CFTimeInterval = 0
+    /// The way from `old` to `new`.
+    private var change = Passage(from: 1, to: 1)
+    /// 0 for soft colors, 1 for bright ones.
+    private var brightness = Passage(from: 0, to: 0)
     /// How long the colors have been moving. They begin somewhere else every time.
     private var time = Double.random(in: 0...900)
     private var moving: Task<Void, Never>?
@@ -23,9 +26,30 @@ final class CoverLight {
     private static let grain: CGFloat = 2
     /// The colors move by less than a point in between.
     private static let pause = Duration.milliseconds(50)
-    private static let change = 0.8
+    /// Something that changes takes more pictures, or it would be seen to change in steps.
+    private static let shortPause = Duration.milliseconds(16)
+
+    /// Something on its way from one value to another.
+    private struct Passage {
+        var from: Double
+        var to: Double
+        var start: CFTimeInterval = 0
+        var duration = 0.5
+
+        func share(at time: CFTimeInterval) -> Double { min(max((time - start) / duration, 0), 1) }
+        func value(at time: CFTimeInterval) -> Double {
+            let share = share(at: time)
+            return from + (to - from) * share * share * (3 - 2 * share)
+        }
+    }
+
+    private var isChanging: Bool {
+        let now = CACurrentMediaTime()
+        return change.share(at: now) < 1 || brightness.share(at: now) < 1
+    }
 
     init(size: CGSize) {
+        self.size = size
         layer.frame = CGRect(origin: .zero, size: size)
         layer.contentsGravity = .resize
         layer.opacity = 0
@@ -46,12 +70,18 @@ final class CoverLight {
         )
         old = new ?? texture
         new = texture
-        changed = CACurrentMediaTime()
+        change = Passage(from: 0, to: 1, start: CACurrentMediaTime(), duration: 0.8)
         if moving == nil { Task { await draw() } }
     }
 
     /// - Parameter isTurning: Whether they move. When they don't, they're drawn only once.
-    func set(isShown: Bool, isTurning: Bool) {
+    func set(isShown: Bool, isTurning: Bool, isBright: Bool) {
+        // While they fade away, they stay as they are.
+        if isShown, brightness.to != (isBright ? 1 : 0) {
+            let now = CACurrentMediaTime()
+            let isSeen = (layer.presentation()?.superlayer?.opacity ?? 0) > 0
+            brightness = Passage(from: isSeen ? brightness.value(at: now) : isBright ? 1 : 0, to: isBright ? 1 : 0, start: now)
+        }
         guard isShown, isTurning else {
             moving?.cancel()
             moving = nil
@@ -66,24 +96,27 @@ final class CoverLight {
                 self?.time += min(now - last, 0.2)
                 last = now
                 await self?.draw()
-                try? await Task.sleep(for: Self.pause)
+                try? await Task.sleep(for: self?.isChanging == true ? Self.shortPause : Self.pause)
             }
         }
     }
 
     private func draw() async {
         guard let painter = await Painter.shared, let old, let new, let (surface, target) = freeSurface(painter.device) else { return }
-        let share = min(max((CACurrentMediaTime() - changed) / Self.change, 0), 1)
+        let now = CACurrentMediaTime()
         let scene = Painter.Scene(
-            size: SIMD2(Float(target.width), Float(target.height)), time: Float(time), change: Float(share)
+            size: SIMD2(Float(target.width), Float(target.height)), time: Float(time),
+            change: Float(change.value(at: now)), brightness: Float(brightness.value(at: now))
         )
+        // The picture shows this moment. Anything still on its way then needs another one.
+        let isDone = change.share(at: now) == 1 && brightness.share(at: now) == 1
         await painter.paint(scene, from: old, and: new, into: target)
         layer.contents = surface
         // The first time takes longer, so the colors come in softly whenever they're ready.
         layer.set("opacity", to: Float(1), .ease(0.5))
         // Nothing else would finish the change.
-        if share < 1, moving == nil {
-            try? await Task.sleep(for: Self.pause)
+        if !isDone, moving == nil {
+            try? await Task.sleep(for: Self.shortPause)
             await draw()
         }
     }
@@ -91,7 +124,7 @@ final class CoverLight {
     /// The screen may still be showing the last one, so there are a few of them.
     private func freeSurface(_ device: MTLDevice) -> (IOSurface, MTLTexture)? {
         if surfaces.isEmpty {
-            let width = Int(layer.bounds.width / Self.grain), height = Int(layer.bounds.height / Self.grain)
+            let width = Int(size.width / Self.grain), height = Int(size.height / Self.grain)
             // 10 bits for each color, or the soft slopes would have steps.
             let look = MTLTextureDescriptor.texture2DDescriptor(
                 pixelFormat: .bgr10a2Unorm, width: width, height: height, mipmapped: false
@@ -116,6 +149,8 @@ private final class Painter {
         var time: Float
         /// 0 for the old cover, 1 for the new one.
         var change: Float
+        /// 0 for soft colors, 1 for bright ones.
+        var brightness: Float
     }
 
     /// The one that needs the least energy.
@@ -170,7 +205,8 @@ private final class Painter {
     #include <metal_stdlib>
     using namespace metal;
 
-    struct Scene { float2 size; float time; float change; };
+    // Packed, so that it's as long as the one in Swift.
+    struct Scene { packed_float2 size; float time; float change; float brightness; };
 
     vertex float4 corner(uint id [[vertex_id]]) {
         return float4(id == 1 ? 3 : -1, id == 2 ? 3 : -1, 0, 1);
@@ -207,22 +243,26 @@ private final class Painter {
         float4 at [[position]], constant Scene& scene [[buffer(0)]],
         texture2d<float> old [[texture(0)]], texture2d<float> next [[texture(1)]]
     ) {
-        float2 p = (at.xy / scene.size - 0.5) * float2(scene.size.x / scene.size.y, 1);
+        float2 size = scene.size;
+        float2 p = (at.xy / size - 0.5) * float2(size.x / size.y, 1);
         float time = scene.time;
         p = bent(p, float2(-0.35 + 0.10 * sin(time * 0.061), 0.10 + 0.08 * cos(time * 0.053)), 0.62, 1.5, -0.45);
         p = bent(p, float2(0.42 + 0.09 * cos(time * 0.047), 0.22 + 0.10 * sin(time * 0.067)), 0.55, -1.3, 0.55);
         p = bent(p, float2(0.05 + 0.12 * sin(time * 0.041), -0.28), 0.50, 0.9, -0.30);
 
         float3 color = colors(next, p, time);
-        if (scene.change < 1) color = mix(colors(old, p, time), color, smoothstep(0.0, 1.0, scene.change));
+        if (scene.change < 1) color = mix(colors(old, p, time), color, scene.change);
 
-        // Dark colors keep half of their brightness, and light ones a third. White words are easy to read in
-        // front of any cover then.
-        float brightness = dot(color, float3(0.2126, 0.7152, 0.0722));
-        color = 0.055 + color * 0.4 * (1 - exp(-brightness / 0.72)) / max(brightness, 0.001);
+        // Soft: dark colors keep half of their brightness, and light ones a third. Bright: dark ones keep nearly
+        // all of it, and light ones 40 %. White words are easy to read in front of any cover then.
+        float3 weights = float3(0.2126, 0.7152, 0.0722);
+        float most = mix(0.4, 0.42, scene.brightness), softness = mix(0.72, 0.4, scene.brightness);
+        float brightness = dot(color, weights);
+        color = 0.055 + color * most * (1 - exp(-brightness / softness)) / max(brightness, 0.001);
         // Yellow turns into a muddy green when it's dark, so it becomes amber instead.
         float yellow = max(min(color.r, color.g) - color.b, 0.0);
         color += yellow * float3(0.12, -0.34, 0.06);
+        color = mix(float3(dot(color, weights)), color, mix(1.0, 1.2, scene.brightness));
         return float4(color, 1);
     }
     """

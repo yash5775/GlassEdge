@@ -42,7 +42,7 @@ Switch on **Settings › Lyrics**, play a song, and its words appear in the notc
 - Nothing is hidden behind the words: windows go down a little while a song has some, and get their old size back afterwards. You can switch that off.
 - It works with Music, Spotify, music videos in a browser, and an iPhone that plays over AirPlay.
 - On a display without a notch, one line floats below the menu bar. If you've hidden it, rest the pointer where it was, and click what appears.
-- The colors behind the words come from the cover, and move slowly. You can switch them off, and show the lyrics on every display.
+- The colors behind the words come from the cover, and move slowly. Choose soft or bright ones in **Settings › Lyrics**. You can also show the lyrics on every display.
 
 The words come from [LRCLIB](https://lrclib.net), a free collection that people write together. GlassEdge sends it the name of the song and who sings it, nothing else, and only while lyrics are switched on.
 

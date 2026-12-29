@@ -167,7 +167,13 @@ struct SettingsView: View {
                 ]
             )
             if model.settings.showsLyrics {
-                toggle("Cover colors", "The cover’s colors move softly behind the words, like in Apple Music", $model.settings.lyricsColors)
+                Picker(selection: $model.settings.brightLyrics) {
+                    Text("Soft").tag(false)
+                    Text("Bright").tag(true)
+                } label: {
+                    Text("Colors")
+                    Text("The cover’s colors behind the line that is sung").foregroundStyle(Color.detail)
+                }
                 toggle(
                     "Move windows below", "They go down a little, so that nothing is hidden behind the words",
                     $model.settings.lyricsMakeRoom

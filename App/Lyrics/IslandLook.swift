@@ -128,18 +128,31 @@ struct IslandLook {
         )
     }
 
-    /// What lies over the colors: around the camera it stays black, like the notch itself, and the colors rise out
-    /// of it. Many small steps make a slope without a visible beginning or end.
-    func shade(for stage: Stage) -> [CGColor] {
-        guard hasNotch else { return Self.shadeSteps.map { _ in .clear } }
-        let depth: CGFloat = stage == .page ? Self.shadeDepth : Self.wordsHeight + 14
-        return Self.shadeSteps.map { step in
-            let share = min(step * Self.shadeDepth / depth, 1)
-            return CGColor(gray: 0, alpha: 1 - share * share * (3 - 2 * share))
-        }
+    // MARK: - Colors
+
+    /// The colors as they're drawn, which is how the page shows them.
+    static let lightSize = CGSize(width: 720, height: 344)
+
+    /// Where the middle of the colors is, and how much smaller they are. The page shows a part of them. Around the
+    /// words there is so little room that this part would be nearly one color, so all of them are squeezed into it.
+    func light(for stage: Stage, in shape: IslandShape) -> (middle: CGPoint, scale: CGSize) {
+        let full = Self.lightSize, middle = IslandView.width / 2
+        guard stage != .page else { return (CGPoint(x: middle, y: full.height / 2), CGSize(width: 1, height: 1)) }
+        return (
+            CGPoint(x: middle, y: shape.height / 2),
+            CGSize(width: (shape.width + 4) / 1.9 / full.height, height: shape.height / 0.8 / full.height)
+        )
     }
 
-    /// Where the slope begins, from the lower edge of the camera, and how long it can be.
+    /// What lies over the colors. On the page it stays black around the camera, like the notch itself, and the
+    /// colors rise out of it. Many small steps make a slope without a visible beginning or end. The words have no
+    /// room for that, so their colors go up to the edge of the display.
+    func shade(for stage: Stage) -> [CGColor] {
+        guard hasNotch, stage == .page else { return Self.shadeSteps.map { _ in .clear } }
+        return Self.shadeSteps.map { CGColor(gray: 0, alpha: 1 - $0 * $0 * (3 - 2 * $0)) }
+    }
+
+    /// Where the slope begins, from the lower edge of the camera, and how long it is.
     static let shadeStart: CGFloat = -12
     static let shadeDepth: CGFloat = 104
     static let shadeSteps: [CGFloat] = (0...16).map { CGFloat($0) / 16 }
@@ -147,7 +160,10 @@ struct IslandLook {
     // MARK: - Words
 
     var rowStyle: LyricStyle {
-        LyricStyle(size: 16, weight: NSFont.Weight(0.35), lineHeight: hasNotch ? 22 : 24, tracking: -0.01, blur: 0.4)
+        LyricStyle(
+            size: 16, weight: NSFont.Weight(0.35), lineHeight: hasNotch ? 22 : 24, tracking: -0.01, blur: 0.4,
+            dimmed: 0.62
+        )
     }
 
     var pageStyle: LyricStyle {

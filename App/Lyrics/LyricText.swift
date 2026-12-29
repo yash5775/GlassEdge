@@ -10,6 +10,8 @@ struct LyricStyle: Equatable {
     var tracking: CGFloat
     /// How much lines that aren't sung right now are blurred.
     var blur: CGFloat
+    /// How bright words are before they're sung.
+    var dimmed: CGFloat = 0.5
 
     func attributed(_ text: String) -> NSAttributedString {
         NSAttributedString(string: text, attributes: [

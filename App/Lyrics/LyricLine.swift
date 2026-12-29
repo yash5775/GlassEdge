@@ -27,8 +27,6 @@ final class LyricLine {
     private let isCalm: Bool
     private var hasWords = false
 
-    /// How bright words are before they're sung.
-    private static let dimmed: CGFloat = 0.5
     /// A layer takes a start at 0 for "right now", so the songs start later than that.
     private static let songStart = 1000.0
 
@@ -47,7 +45,7 @@ final class LyricLine {
         still.contentsScale = scale
         still.contents = LyricPicture.draw(
             layout.pieces.map { ($0.text, $0.frame) }, in: layout.style, size: layout.size, scale: scale,
-            opacity: Self.dimmed, blur: isCalm ? 0 : layout.style.blur
+            opacity: layout.style.dimmed, blur: isCalm ? 0 : layout.style.blur
         )
         layer.addSublayer(still)
         layer.addSublayer(words)
@@ -139,7 +137,7 @@ final class LyricLine {
         let holder = CALayer(), light = CAGradientLayer(), mask = CALayer()
         holder.frame = frame
         light.frame = holder.bounds.insetBy(dx: -LyricPicture.margin, dy: -LyricPicture.margin)
-        light.colors = [CGColor.white, CGColor(gray: 1, alpha: Self.dimmed)]
+        light.colors = [CGColor.white, CGColor(gray: 1, alpha: layout.style.dimmed)]
         light.startPoint = CGPoint(x: -0.2, y: 0.5)
         light.endPoint = CGPoint(x: 0, y: 0.5)
         mask.frame = light.bounds
