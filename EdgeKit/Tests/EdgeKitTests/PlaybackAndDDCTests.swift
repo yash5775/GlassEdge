@@ -16,6 +16,14 @@ struct SeekTests {
         #expect(paused.position(at: 1010) == 60)
     }
 
+    @Test func `a song is over once its time has passed`() {
+        let playing = Playback(player: film, duration: 200, elapsed: 190, rate: 1, reportedAt: 1000)
+        #expect(!playing.isOver(at: 1009))
+        #expect(playing.isOver(at: 1010))
+        let paused = Playback(player: film, duration: 200, elapsed: 190, rate: 0, reportedAt: 1000)
+        #expect(!paused.isOver(at: 9999))
+    }
+
     @Test func `one pad width covers a song`() {
         let scrub = Scrub(start: 60, duration: 200)
         #expect(scrub.target(offset: 0.5, sensitivity: 2) == 160)
@@ -47,9 +55,38 @@ struct SeekTests {
         #expect(Playback.pick(from: [active, other], front: nil) == active)
     }
 
+    @Test func `the video in front comes before music that plays elsewhere`() {
+        let music = Playback(player: film, duration: 200, elapsed: 10, rate: 1, reportedAt: 1000)
+        let playing = Playback(player: video, duration: 900, elapsed: 60, rate: 1.25, reportedAt: 1000)
+        #expect(Playback.pick(from: [music, playing], front: "com.apple.Safari") == playing)
+        #expect(Playback.pick(from: [music, playing], front: "com.apple.finder") == music)
+    }
+
+    @Test func `a video that was just paused is played again`() {
+        let music = Playback(player: film, duration: 200, elapsed: 10, rate: 1, reportedAt: 1000)
+        let paused = Playback(player: video, duration: 900, elapsed: 60, rate: 0, reportedAt: 1000)
+        #expect(Playback.pick(from: [music, paused], front: "com.apple.Safari", last: video) == paused)
+        // An old video in some tab must not start instead of pausing the music.
+        #expect(Playback.pick(from: [music, paused], front: "com.apple.Safari", last: film) == music)
+        #expect(Playback.pick(from: [music, paused], front: "com.apple.Safari") == music)
+        #expect(Playback.pick(from: [music, paused], front: "com.apple.finder", last: video) == music)
+    }
+
+    @Test func `an iPhone that can't be heard over AirPlay is paused`() {
+        let phone = MediaPlayer(process: 941, bundle: "com.apple.airplay.receiver")
+        let claim = Playback(player: phone, duration: 294, elapsed: 14, rate: 1, reportedAt: 1000)
+        let playing = Playback(player: video, duration: 900, elapsed: 60, rate: 1, reportedAt: 1000)
+        #expect(claim.corrected(audible: [10]).rate == 0)
+        #expect(claim.corrected(audible: [10, 941]) == claim)
+        // A muted video is still playing.
+        #expect(playing.corrected(audible: []) == playing)
+        let found = [claim, playing].map { $0.corrected(audible: [10]) }
+        #expect(Playback.pick(from: found, front: "com.apple.finder") == playing)
+    }
+
     @Test func `a jump counts until the player reports it`() {
-        let jump = Playback(player: video, duration: 900, elapsed: 500, rate: 1, reportedAt: 1010)
         let old = Playback(player: video, duration: 900, elapsed: 60, rate: 1, reportedAt: 1000)
+        let jump = old.moved(to: 500, at: 1010)
         #expect(old.corrected(by: jump).position(at: 1012) == 502)
         // It was paused for the jump and plays again.
         let paused = Playback(player: video, duration: 900, elapsed: 60, rate: 0, reportedAt: 1005)

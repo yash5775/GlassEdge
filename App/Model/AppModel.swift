@@ -45,6 +45,7 @@ final class AppModel: ObservableObject {
 
     private let nowPlaying = NowPlaying()
     private let edges: EdgeController
+    private let lyrics = LiveLyrics()
     private let windows = WindowControl()
     private let swipes = SwipeGestures()
     private let linkedResizing = LinkedResizing()
@@ -75,6 +76,9 @@ final class AppModel: ObservableObject {
     func start() {
         AXElement.limitWaiting(to: 0.4)
         nowPlaying.onAvailabilityChange = { [weak self] in self?.apply() }
+        nowPlaying.onSoundChange = { [lyrics] in lyrics.soundChanged() }
+        nowPlaying.onLanding = { [lyrics] in lyrics.landing = $0 }
+        lyrics.onJump = { [nowPlaying] in nowPlaying.jump(to: $0, in: $1) }
         nowPlaying.observe()
         devices = DeviceWatcher { TouchInput.shared.reattach() }
         edges.onEvent = { [weak self] in self?.didHandle($0) }
@@ -98,6 +102,9 @@ final class AppModel: ObservableObject {
         let isActive = status == .ready
         edges.settings = settings
         updater.isEnabled = settings.checksForUpdates
+        var words = settings.lyrics
+        words.isEnabled = words.isEnabled && isActive
+        lyrics.apply(words)
 
         var input = TouchInput.Options()
         input.edges = settings.edgeConfig

@@ -32,7 +32,7 @@ export function Install() {
       </div>
       <div className="know">
         <h3>Good to know</h3>
-        <p><b>It stays on your Mac.</b> GlassEdge goes online only to look for a new version. There is no account and no tracking.</p>
+        <p><b>It stays on your Mac.</b> GlassEdge goes online only to look for a new version, and for lyrics if you switch them on. There is no account and no tracking.</p>
         <p>
           <b>It isn’t in the App Store.</b> GlassEdge reads the trackpad through private parts of macOS, and Apple
           doesn’t allow that in the store. A macOS update can break some of it.

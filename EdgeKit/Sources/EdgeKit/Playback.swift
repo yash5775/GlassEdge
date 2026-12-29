@@ -11,6 +11,9 @@ public struct MediaPlayer: Sendable, Hashable, Codable {
     /// Whether it's a website in Safari, or in another app that shows websites the way Safari does.
     public var isSafari: Bool { bundle.hasPrefix("com.apple.WebKit") }
 
+    /// Whether it's an iPhone, iPad or another Mac that plays over AirPlay on this one.
+    public var isAirPlay: Bool { bundle == "com.apple.airplay.receiver" }
+
     func belongs(to bundle: String) -> Bool { self.bundle == bundle || app == bundle }
 
     public init(process: Int32, bundle: String, app: String? = nil) {
@@ -30,19 +33,41 @@ public struct Playback: Sendable, Equatable, Codable {
     public var rate: Double
     /// Seconds since 1970.
     public var reportedAt: Double
+    /// Whether there is no picture, only something to hear.
+    public var isSoundOnly: Bool
+    /// Only known when it was asked for.
+    public var song: Song?
 
-    public init(player: MediaPlayer, duration: Double, elapsed: Double, rate: Double, reportedAt: Double) {
+    public init(
+        player: MediaPlayer, duration: Double, elapsed: Double, rate: Double, reportedAt: Double,
+        isSoundOnly: Bool = false, song: Song? = nil
+    ) {
         self.player = player
         self.duration = duration
         self.elapsed = elapsed
         self.rate = rate
         self.reportedAt = reportedAt
+        self.isSoundOnly = isSoundOnly
+        self.song = song
     }
 
     /// Players report their position now and then, so the time since has to be added.
     public func position(at time: Double) -> Double {
         let current = elapsed + max(0, time - reportedAt) * rate
         return min(max(current, 0), duration)
+    }
+
+    /// Whether the end was reached, and something else plays by now.
+    public func isOver(at time: Double) -> Bool {
+        position(at: time) >= duration
+    }
+
+    /// - Parameter time: When it got there, in seconds since 1970.
+    public func moved(to position: Double, at time: Double) -> Playback {
+        var moved = self
+        moved.elapsed = position
+        moved.reportedAt = time
+        return moved
     }
 
     /// Players take seconds to report that they were moved. Until then, `last` is what the track really does.
@@ -57,17 +82,35 @@ public struct Playback: Sendable, Equatable, Codable {
         return corrected
     }
 
-    /// Picks what a slide should move through.
+    /// An iPhone that was paused goes on telling macOS that it plays over AirPlay, so listen instead.
+    ///
+    /// - Parameter audible: The processes that can be heard.
+    public func corrected(audible: Set<Int32>) -> Playback {
+        guard player.isAirPlay, rate > 0, !audible.contains(player.process) else { return self }
+        var corrected = self
+        corrected.rate = 0
+        return corrected
+    }
+
+    /// Picks what a slide should move through, and what a tap should play or pause.
     ///
     /// macOS calls one player the active one. That can be a paused video whose window was merely clicked,
-    /// while something else can be heard. So it only comes first when its app is in front.
+    /// while something else can be heard. So what plays in the app in front comes first, then anything else
+    /// that plays. A paused player in front only comes before that when it is the active one, or when it was
+    /// controlled last: whoever pauses a video wants the next tap to play it again.
     ///
     /// - Parameters:
     ///   - found: All known players, starting with the active one.
     ///   - front: The bundle identifier of the app in front.
-    public static func pick(from found: [Playback], front: String?) -> Playback? {
-        guard let active = found.first, let front, !active.player.belongs(to: front) else { return found.first }
-        return found.first { $0.rate > 0 } ?? found.first { $0.player.belongs(to: front) } ?? active
+    ///   - last: What was controlled last.
+    public static func pick(from found: [Playback], front: String?, last: MediaPlayer? = nil) -> Playback? {
+        let active = found.first
+        let inFront = found.filter { playback in front.map(playback.player.belongs) ?? false }
+        return inFront.first { $0.rate > 0 }
+            ?? inFront.first { $0.player == active?.player || $0.player.process == last?.process }
+            ?? found.first { $0.rate > 0 }
+            ?? inFront.first
+            ?? active
     }
 }
 

@@ -11,6 +11,10 @@ final class NowPlaying {
     }
 
     var onAvailabilityChange: (() -> Void)?
+    /// Called whenever sound starts or stops, or comes from another place.
+    var onSoundChange: (() -> Void)?
+    /// Called with where a player was taken to, long before the player says so itself. `nil` when it refused.
+    var onLanding: ((Playback?) -> Void)?
     /// How far one pad width reaches.
     var sensitivity = 2.0
 
@@ -26,10 +30,13 @@ final class NowPlaying {
     private let display = SeekDisplay()
     private var slide: Slide?
     private var following: Task<Void, Never>?
-    /// What the last slide moved through.
+    private var sending: Task<Void, Never>?
+    /// What was controlled last.
     private var player: MediaPlayer?
-    /// Where the last slide went to.
-    private var landing: Playback?
+    /// Where the last slide or jump went to.
+    private var landing: Playback? {
+        didSet { onLanding?(landing) }
+    }
     private var lastRefresh: TimeInterval = 0
     private var observedOutput: AudioObjectID?
 
@@ -37,9 +44,21 @@ final class NowPlaying {
 
     /// Does nothing when nothing is playing. macOS would open Music otherwise.
     func send(_ command: MediaCommand) {
-        Task {
-            if !hasMedia { await refresh() }
-            guard hasMedia else { return }
+        let previous = sending
+        sending = Task {
+            await previous?.value
+            let found = await refresh()
+            guard let active = found.first?.player, let target = pick(from: found) else { return }
+            player = target.player
+            let isActive = target.player == active
+            // Websites seldom tell macOS how to get to the next video, but most have a button for it.
+            if target.player.isSafari, !isActive || command != .playPause,
+               await PageButton.press(command, of: target.player) { return }
+            guard isActive else {
+                display.explain(that: active, keepsControlsFrom: target.player, isPlaying: target.rate > 0)
+                display.hide()
+                return
+            }
             let code: MediaRemote.Command = switch command {
             case .playPause: .playPause
             case .next: .next
@@ -59,8 +78,7 @@ final class NowPlaying {
             await previous?.value
             defer { if self.slide === slide { display.hide() } }
             let found = await refresh()
-            let front = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
-            guard let playback = Playback.pick(from: found, front: front)?.corrected(by: landing),
+            guard let playback = pick(from: found)?.corrected(by: landing),
                   playback.duration > 1
             else { return }
             player = playback.player
@@ -94,6 +112,13 @@ final class NowPlaying {
     /// Takes the player to where the finger is, until the finger is lifted and the player has arrived.
     private func follow(_ slide: Slide, through playback: Playback) async {
         guard let scrub = slide.scrub else { return }
+        if playback.isSoundOnly {
+            // There is no picture to look at, and music is silent for a third of a second after every jump. So
+            // it plays on, and jumps once.
+            while !slide.isLifted { try? await Task.sleep(nanoseconds: 20_000_000) }
+            // The next song shouldn't start in the middle.
+            guard !playback.isOver(at: Date().timeIntervalSince1970) else { return }
+        }
         let start = scrub.target(offset: 0, sensitivity: sensitivity)
         var arrived = start
         var isUnlocked = !playback.player.isSafari
@@ -125,10 +150,24 @@ final class NowPlaying {
         }
 
         if isPaused { await MediaRemote.send(.play, to: playback.player) }
-        if arrived != start {
-            landing = playback
-            landing?.elapsed = arrived
-            landing?.reportedAt = Date().timeIntervalSince1970
+        if arrived != start { landing = playback.moved(to: arrived, at: Date().timeIntervalSince1970) }
+    }
+
+    /// Takes the active player to another time.
+    func jump(to position: Double, in playback: Playback) {
+        let previous = following
+        following = Task {
+            await previous?.value
+            var isThere = await MediaRemote.send(.seek, to: playback.player, position: position)
+            if !isThere, playback.player.isSafari {
+                await unlock(playback)
+                for _ in 0..<12 where !isThere {
+                    try? await Task.sleep(nanoseconds: 100_000_000)
+                    isThere = await MediaRemote.send(.seek, to: playback.player, position: position)
+                }
+                if playback.rate > 0 { await MediaRemote.send(.play, to: playback.player) }
+            }
+            landing = isThere ? playback.moved(to: position, at: Date().timeIntervalSince1970) : nil
         }
     }
 
@@ -170,6 +209,7 @@ final class NowPlaying {
     }
 
     private func soundChanged() {
+        onSoundChange?()
         // Every alert sound starts and stops the speakers too.
         let now = ProcessInfo.processInfo.systemUptime
         guard now - lastRefresh > 5 else { return }
@@ -183,10 +223,18 @@ final class NowPlaying {
 
     /// - Returns: All players that matter, starting with the one macOS calls active.
     @discardableResult private func refresh() async -> [Playback] {
-        var others = AudioSource.audible.map { MediaPlayer(process: $0.process, bundle: $0.bundle) }
+        let known = AudioSource.players
+        var others = known.map { MediaPlayer(process: $0.process, bundle: $0.bundle) }
         if let player { others.append(player) }
         let found = await MediaRemote.read(others: others)
         hasMedia = !found.isEmpty
-        return found
+        guard AudioSource.isKnown else { return found }
+        let audible = Set(known.filter(\.isAudible).map(\.process))
+        return found.map { $0.corrected(audible: audible) }
+    }
+
+    private func pick(from found: [Playback]) -> Playback? {
+        let front = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
+        return Playback.pick(from: found, front: front, last: player)
     }
 }

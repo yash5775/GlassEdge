@@ -24,11 +24,16 @@ final class SeekDisplay {
     /// change it.
     func explain(that active: MediaPlayer, keepsControlsFrom player: MediaPlayer, isPlaying: Bool) {
         let video = player.running?.localizedName.map { "in \($0)" } ?? "the video"
-        model.show(
+        let note = if active.isAirPlay {
+            // It keeps them for as long as it's connected, even while it's paused.
+            SeekModel.Note(title: "AirPlay has the controls", detail: "To switch, stop AirPlay on your iPhone.")
+        } else {
             SeekModel.Note(
                 title: "\(active.running?.localizedName ?? "Another app") has the controls",
                 detail: isPlaying ? "To switch, pause and play \(video)." : "To switch, play \(video)."
-            ), in: player)
+            )
+        }
+        model.show(note, in: player)
         open()
     }
 

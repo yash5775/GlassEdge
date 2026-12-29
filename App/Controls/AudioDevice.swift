@@ -48,6 +48,14 @@ nonisolated struct AudioDevice {
         }
     }
 
+    /// Whether any program is playing sound on it.
+    var isRunning: Bool {
+        var isRunning: UInt32 = 0
+        var address = AudioObjectPropertyAddress(kAudioDevicePropertyDeviceIsRunningSomewhere)
+        var size = UInt32(MemoryLayout<UInt32>.size)
+        return AudioObjectGetPropertyData(id, &address, 0, nil, &size, &isRunning) == noErr && isRunning != 0
+    }
+
     private func read<T: BitwiseCopyable>(_ selector: AudioObjectPropertySelector, into value: inout T) -> Bool {
         var address = AudioObjectPropertyAddress(selector, scope: scope)
         var size = UInt32(MemoryLayout<T>.size)
@@ -67,10 +75,15 @@ nonisolated enum AudioSource {
     struct App {
         let process: pid_t
         let bundle: String
+        var isAudible = true
     }
 
-    /// Always empty before macOS 14.2, which doesn't tell.
-    static var audible: [App] {
+    /// Whether macOS tells what can be heard.
+    static var isKnown: Bool { if #available(macOS 14.2, *) { true } else { false } }
+
+    /// The programs that can be heard, and the ones that play websites in Safari even when they're silent. A
+    /// paused video would go unnoticed otherwise. Always empty before macOS 14.2, which doesn't tell.
+    static var players: [App] {
         guard #available(macOS 14.2, *) else { return [] }
         let system = AudioObjectID(kAudioObjectSystemObject)
         var address = AudioObjectPropertyAddress(kAudioHardwarePropertyProcessObjectList)
@@ -81,10 +94,12 @@ nonisolated enum AudioSource {
         return objects.compactMap { object in
             var isAudible: UInt32 = 0
             var process: pid_t = 0
-            guard read(kAudioProcessPropertyIsRunningOutput, of: object, into: &isAudible), isAudible != 0,
+            guard read(kAudioProcessPropertyIsRunningOutput, of: object, into: &isAudible),
                   read(kAudioProcessPropertyPID, of: object, into: &process)
             else { return nil }
-            return owner(of: process, object)
+            if isAudible != 0 { return owner(of: process, object) }
+            let bundle = bundle(of: object)
+            return bundle.hasPrefix("com.apple.WebKit") ? App(process: process, bundle: bundle, isAudible: false) : nil
         }
     }
 
@@ -99,9 +114,15 @@ nonisolated enum AudioSource {
            let bundle = parent.bundleIdentifier {
             return App(process: parent.processIdentifier, bundle: bundle)
         }
+        let bundle = bundle(of: object)
+        return bundle.isEmpty ? nil : App(process: process, bundle: bundle)
+    }
+
+    @available(macOS 14.2, *)
+    private static func bundle(of object: AudioObjectID) -> String {
         var bundle: Unmanaged<CFString>?
-        guard read(kAudioProcessPropertyBundleID, of: object, into: &bundle), let bundle else { return nil }
-        return App(process: process, bundle: bundle.takeRetainedValue() as String)
+        guard read(kAudioProcessPropertyBundleID, of: object, into: &bundle), let bundle else { return "" }
+        return bundle.takeRetainedValue() as String
     }
 
     private static func read<T: BitwiseCopyable>(

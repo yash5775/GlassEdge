@@ -14,6 +14,7 @@ struct SettingsView: View {
                 typing
                 monitors
                 media
+                lyrics
                 windows
                 general
             }
@@ -151,6 +152,24 @@ struct SettingsView: View {
                 $model.settings.doubleTapToPlay
             )
             .disabled(!model.settings.usesMediaButtons)
+        }
+    }
+
+    private var lyrics: some View {
+        Section("Lyrics") {
+            toggle(
+                "Show lyrics",
+                "The words of the song, in the notch. To find them, GlassEdge sends the song’s name to lrclib.net.",
+                $model.settings.showsLyrics,
+                legend: [("Click", "All words"), ("Scroll", "Look around in them"), ("Click a line", "Go to it")]
+            )
+            if model.settings.showsLyrics {
+                toggle("Cover colors", "A little of the cover’s colors behind the words", $model.settings.lyricsColors)
+                toggle(
+                    "On every display", "Displays without a notch show one line below the menu bar",
+                    $model.settings.lyricsOnEveryDisplay
+                )
+            }
         }
     }
 

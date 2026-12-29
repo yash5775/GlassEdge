@@ -57,6 +57,13 @@ struct Settings: Codable, Equatable {
     var splitsMedia = false
     var doubleTapToPlay = false
 
+    // Lyrics
+    /// Off until someone wants it, because the name of each song is sent to lrclib.net to find its words.
+    var showsLyrics = false
+    /// Whether the colors of the cover are behind the words.
+    var lyricsColors = true
+    var lyricsOnEveryDisplay = false
+
     // Windows
     var windowSwipes = true
     var dockSwipes = true
@@ -76,6 +83,10 @@ struct Settings: Codable, Equatable {
             usesMediaButtons = newValue != .off
             splitsMedia = newValue == .separate
         }
+    }
+
+    var lyrics: LiveLyrics.Options {
+        .init(isEnabled: showsLyrics, hasColors: lyricsColors, isOnEveryDisplay: lyricsOnEveryDisplay)
     }
 
     /// Whether anything is there for media. Its slide and its buttons can also be switched off one by one.

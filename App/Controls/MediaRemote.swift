@@ -67,81 +67,170 @@ enum MediaRemote {
     /// macOS only tells its own programs what is playing. `osascript` is one of them, and takes about a
     /// tenth of a second to answer.
     ///
-    /// - Parameter others: Players to look at too, unless the active one is playing.
+    /// - Parameter others: Players to look at too.
     @concurrent static func read(others: [MediaPlayer]) async -> [Playback] {
+        guard let (_, output) = run("read", others) else { return [] }
+        let data = try? output.readToEnd()
+        return data.flatMap { try? JSONDecoder().decode([Playback].self, from: $0) } ?? []
+    }
+
+    /// Does the same, also tells which songs these are, and goes on telling whenever something changes. Ends
+    /// when the task is cancelled.
+    @concurrent static func follow(others: [MediaPlayer], onChange: @MainActor @Sendable ([Playback]) -> Void) async {
+        guard let (process, output) = run("follow", others) else { return }
+        await withTaskCancellationHandler {
+            do {
+                for try await line in output.bytes.lines {
+                    guard let found = try? JSONDecoder().decode([Playback].self, from: Data(line.utf8)) else { continue }
+                    await onChange(found)
+                }
+            } catch {}
+        } onCancel: {
+            process.terminate()
+        }
+    }
+
+    /// The cover of what a player plays, as image data.
+    @concurrent static func cover(of player: MediaPlayer) async -> Data? {
+        guard let (_, output) = run("cover", [player]), let text = try? output.readToEnd() else { return nil }
+        return Data(base64Encoded: text, options: .ignoreUnknownCharacters).flatMap { $0.isEmpty ? nil : $0 }
+    }
+
+    private nonisolated static func run(_ task: String, _ players: [MediaPlayer]) -> (Process, FileHandle)? {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")
-        process.arguments = ["-l", "JavaScript", "-e", script] + others.map { "\($0.process):\($0.bundle)" }
+        process.arguments = ["-l", "JavaScript", "-e", script, task] + players.map { "\($0.process):\($0.bundle)" }
         let output = Pipe()
         process.standardOutput = output
         process.standardError = FileHandle.nullDevice
-        guard (try? process.run()) != nil else { return [] }
-        let data = try? output.fileHandleForReading.readToEnd()
-        return data.flatMap { try? JSONDecoder().decode([Playback].self, from: $0) } ?? []
+        guard (try? process.run()) != nil else { return nil }
+        return (process, output.fileHandleForReading)
     }
 
     private nonisolated static let script = """
         ObjC.import('Foundation');
+        ObjC.import('unistd');
         const type = (name) => $.NSClassFromString(name);
+        const key = (name) => 'kMRMediaRemoteNowPlayingInfo' + name;
 
-        function playback(item, client) {
+        function playback(item, client, namesSong) {
             if (item.isNil() || item.nowPlayingInfo.isNil()) return [];
-            const value = (key, missing) => {
-                const value = item.nowPlayingInfo.valueForKey('kMRMediaRemoteNowPlayingInfo' + key);
+            const value = (name, missing) => {
+                const value = item.nowPlayingInfo.valueForKey(key(name));
                 if (value.isNil()) return missing;
                 const number = value.js instanceof Date ? value.js.getTime() / 1000 : value.js;
                 return isFinite(number) ? number : missing;
             };
+            const text = (name) => {
+                const text = item.nowPlayingInfo.valueForKey(key(name));
+                return text.isNil() ? '' : String(text.js);
+            };
             const app = client.parentApplicationBundleIdentifier;
-            return [{
+            const bundle = client.bundleIdentifier.js;
+            // Not every player says what kind of thing it plays. Songs are from an album then, films aren't.
+            const kind = text('StrictMediaType');
+            const isSound = kind == 'audio' && !bundle.startsWith('com.apple.WebKit');
+            const found = {
                 player: {
                     process: client.processIdentifier,
-                    bundle: client.bundleIdentifier.js,
+                    bundle: bundle,
                     app: app.isNil() ? null : app.js,
                 },
                 duration: value('Duration', 0),
                 elapsed: value('ElapsedTime', 0),
                 rate: value('PlaybackRate', 0),
                 reportedAt: value('Timestamp', Date.now() / 1000),
-            }];
+                isSoundOnly: isSound || kind != 'video' && text('Album') != '',
+            };
+            if (namesSong) found.song = { title: text('Title'), artist: text('Artist'), album: text('Album') };
+            return [found];
         }
 
-        function active() {
+        function active(namesSong) {
             const request = type('MRNowPlayingRequest');
             const path = request.localNowPlayingPlayerPath;
-            return path.isNil() || path.client.isNil() ? [] : playback(request.localNowPlayingItem, path.client);
+            if (path.isNil() || path.client.isNil()) return [];
+            return playback(request.localNowPlayingItem, path.client, namesSong);
         }
 
-        function other(process, bundle) {
+        function pathTo(process, bundle) {
             const client = type('MRClient').alloc.initWithProcessIdentifierBundleIdentifier(process, $(bundle));
-            const path = type('MRPlayerPath').alloc.initWithOriginClientPlayer($(), client, $());
+            return type('MRPlayerPath').alloc.initWithOriginClientPlayer($(), client, $());
+        }
+
+        // Asks one player what it plays. The cover only comes along when there is a size for it.
+        function answer(path, coverSize) {
             const destination = type('MRDestination').alloc.initWithPlayerPath(path);
             const configuration = type('MRNowPlayingControllerConfiguration').alloc.initWithDestination(destination);
             configuration.requestPlaybackQueue = true;
             configuration.singleShot = true;
+            if (coverSize) {
+                const request = type('MRPlaybackQueueRequest').alloc.initWithRange($.NSMakeRange(0, 1));
+                request.includeMetadata = true;
+                request.artworkWidth = coverSize;
+                request.artworkHeight = coverSize;
+                configuration.playbackQueueRequest = request;
+            }
             const controller = type('MRNowPlayingController').alloc.initWithConfiguration(configuration);
             controller.beginLoadingUpdates;
-            for (let i = 0; i < 20 && controller.response.isNil() && controller.lastError.isNil(); i++) {
+            const rounds = coverSize ? 200 : 20;
+            for (let i = 0; i < rounds && controller.response.isNil() && controller.lastError.isNil(); i++) {
                 $.NSThread.sleepForTimeInterval(0.01);
             }
-            if (controller.response.isNil()) return [];
-            const known = controller.response.playerPath;
+            return controller.response;
+        }
+
+        function other(process, bundle, namesSong) {
+            const path = pathTo(process, bundle);
+            const response = answer(path);
+            if (response.isNil()) return [];
+            const known = response.playerPath;
             return playback(
-                controller.response._mostRelevantItem,
-                known.isNil() || known.client.isNil() ? client : known.client
+                response._mostRelevantItem,
+                known.isNil() || known.client.isNil() ? path.client : known.client,
+                namesSong
             );
         }
 
-        function run(others) {
-            $.NSBundle.bundleWithPath('/System/Library/PrivateFrameworks/MediaRemote.framework/').load;
-            const found = active();
-            if (found.some((player) => player.rate > 0)) return JSON.stringify(found);
-            for (const name of others) {
-                const [process, bundle] = name.split(':');
+        function all(others, namesSong) {
+            const found = active(namesSong);
+            for (const [process, bundle] of others) {
                 if (found.some((player) => player.player.process == process)) continue;
-                try { found.push(...other(parseInt(process), bundle)); } catch {}
+                try { found.push(...other(process, bundle, namesSong)); } catch {}
             }
-            return JSON.stringify(found);
+            return found;
+        }
+
+        function follow(others) {
+            const output = $.NSFileHandle.fileHandleWithStandardOutput;
+            const parent = $.getppid();
+            let last = '';
+            // Ends by itself when GlassEdge is gone.
+            for (let round = 0; $.getppid() == parent; round++) {
+                // The active player is quick to ask, the others aren't.
+                if (round % 2 == 0 || !others.length) {
+                    const found = JSON.stringify(all(others, true));
+                    if (found != last) output.writeData($(found + '\\n').dataUsingEncoding($.NSUTF8StringEncoding));
+                    last = found;
+                }
+                $.NSThread.sleepForTimeInterval(0.5);
+            }
+        }
+
+        function cover([process, bundle]) {
+            const active = type('MRNowPlayingRequest').localNowPlayingPlayerPath;
+            const isActive = !active.isNil() && !active.client.isNil() && active.client.processIdentifier == process;
+            const response = answer(isActive ? active : pathTo(process, bundle), 300);
+            if (response.isNil() || response._mostRelevantItem.isNil()) return '';
+            const data = response._mostRelevantItem.nowPlayingInfo.valueForKey(key('ArtworkData'));
+            return data.isNil() ? '' : data.base64EncodedStringWithOptions(0).js;
+        }
+
+        function run([task, ...names]) {
+            $.NSBundle.bundleWithPath('/System/Library/PrivateFrameworks/MediaRemote.framework/').load;
+            const players = names.map((name) => name.split(':')).map(([process, bundle]) => [parseInt(process), bundle]);
+            if (task == 'follow') return follow(players);
+            return task == 'cover' ? cover(players[0]) : JSON.stringify(all(players, false));
         }
         """
 }

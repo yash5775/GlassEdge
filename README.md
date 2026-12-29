@@ -23,7 +23,7 @@ Control your Mac from the edges of the trackpad.
 | Tap the bottom edge | Previous track, play or pause, next track |
 | Double-tap a corner | An action you choose. The top right mutes the sound |
 
-When you change the volume or brightness, macOS shows its own indicator. When you slide through a song or video, GlassEdge shows the time where it will go on.
+When you change the volume or brightness, macOS shows its own indicator. When you slide through a song or video, GlassEdge shows the time where it will go on. A video moves along with your finger. A song plays on, and jumps when you lift it.
 
 Each edge has its own on and off button in the panel. For media, the slide and the taps can be on different edges, or be switched off separately, in **Settings › Media**. Edges can also take two fingers instead of one. Left and right can be swapped, and so can top and bottom, in **Settings › Edges**.
 
@@ -32,6 +32,17 @@ Each edge has its own on and off button in the panel. For media, the slide and t
 <p><a href="marketing/screenshots/light/GlassEdge-04.png"><img src="marketing/readme/04-keyboard-light.webp" width="50%" alt="Keyboard light up top: the slider for the keyboard light at 50%"></a><a href="marketing/screenshots/light/GlassEdge-05.png"><img src="marketing/readme/05-skip-songs.webp" width="50%" alt="Skip songs from the bottom: a song, a record, and buttons for back, pause and next"></a></p>
 
 [![Double-tap a corner: a tap in the top right mutes the sound, and each corner has its own action](marketing/readme/06-corners.webp)](marketing/screenshots/light/GlassEdge-06.png)
+
+## Lyrics
+
+Switch on **Settings › Lyrics**, play a song, and its words appear in the notch, like in Apple Music: the line that is sung now, lit up word by word, and the next one below it. When nobody sings, the notch is just the notch again.
+
+- Click the notch to see all words. Scroll to look around, and click a line to go to that part of the song.
+- It works with Music, Spotify, music videos in a browser, and an iPhone that plays over AirPlay.
+- On a display without a notch, one line floats below the menu bar.
+- You can switch off the colors of the cover, and show the lyrics on every display.
+
+The words come from [LRCLIB](https://lrclib.net), a free collection that people write together. GlassEdge sends it the name of the song and who sings it, nothing else, and only while lyrics are switched on.
 
 ## Windows and the Dock
 
@@ -84,8 +95,11 @@ To publish a new version:
 
 ## Good to know
 
-- Apps can only control the player that macOS calls active. If a paused video has the controls while another one plays, GlassEdge says so and moves neither.
+- The buttons control what plays in the app in front of you, and after that whatever else plays.
+- Apps can only control the player that macOS calls active. An iPhone that is connected over AirPlay stays the active one, even when it's paused. For YouTube in Safari, GlassEdge then presses the buttons on the page. The page has to be the tab you see. For anything else, GlassEdge says who has the controls and changes nothing.
 - Safari only lets some YouTube videos be moved while they're paused. GlassEdge pauses those while you slide, and plays them again when you lift your finger.
+- LRCLIB doesn't have every song. For many of them it knows when each word is sung. For the others it only knows when each line starts, and GlassEdge works out the words from their length.
+- The words can cover menus and menu bar icons right next to the notch while someone sings.
 - macOS shows no indicator for most external monitors. GlassEdge still changes their brightness, over DDC/CI.
 - Taps on a corner that has an action no longer click.
 - While you type, the edges, corners and swipes do nothing, so your palm can't change anything. They wait until one second after the last key. You can change that in **Settings › While Typing**.
@@ -94,5 +108,5 @@ To publish a new version:
 ## Code
 
 - `EdgeKit/` finds the gestures and works out window positions. Run its tests with `cd EdgeKit && swift test`.
-- `App/Input/` reads touches, `App/Controls/` presses keys and controls media, `App/Windows/` moves windows, and `App/Panel/` is the interface.
+- `App/Input/` reads touches, `App/Controls/` presses keys and controls media, `App/Windows/` moves windows, `App/Lyrics/` finds and shows lyrics, and `App/Panel/` is the interface.
 - `website/` is the Next.js project behind [glassedge.plyxs.in](https://glassedge.plyxs.in). See it on your Mac with `cd website && npm install && npm run dev`.

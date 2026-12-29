@@ -140,7 +140,46 @@ nonisolated struct AXElement: @unchecked Sendable {
         set(kAXFrontmostAttribute, to: kCFBooleanTrue)
     }
 
+    // MARK: - Websites
+
+    /// The websites that can be seen in a window.
+    var pages: [AXElement] {
+        var pages: [AXElement] = []
+        var waiting = [self]
+        while let element = waiting.popLast() {
+            switch element.role {
+            case "AXWebArea": pages.append(element)
+            case kAXWindowRole, kAXGroupRole, kAXSplitGroupRole, kAXTabGroupRole, kAXScrollAreaRole:
+                waiting += element.children.reversed()
+            default: break
+            }
+        }
+        return pages
+    }
+
+    /// The buttons of a website. Asking for them like this is much faster than going through all of its parts.
+    var buttons: [AXElement] {
+        // A long page needs a moment when it's asked for the first time.
+        AXUIElementSetMessagingTimeout(raw, 1.5)
+        let search: [String: Any] = [
+            "AXSearchKey": "AXButtonSearchKey", "AXDirection": "AXDirectionNext", "AXResultsLimit": 200,
+            "AXImmediateDescendantsOnly": false, "AXVisibleOnly": false,
+        ]
+        var found: CFTypeRef?
+        AXUIElementCopyParameterizedAttributeValue(
+            raw, "AXUIElementsForSearchPredicate" as CFString, search as CFDictionary, &found
+        )
+        return (found as? [AXUIElement] ?? []).map(AXElement.init)
+    }
+
+    /// The names a website's own code uses for one of its parts.
+    var classes: [String] { value("AXDOMClassList") as? [String] ?? [] }
+
     // MARK: - Attributes
+
+    private var children: [AXElement] {
+        (value(kAXChildrenAttribute) as? [AXUIElement] ?? []).map(AXElement.init)
+    }
 
     private func value(_ attribute: String) -> CFTypeRef? {
         var value: CFTypeRef?
