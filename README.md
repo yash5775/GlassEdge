@@ -35,14 +35,15 @@ Each edge has its own on and off button in the panel. For media, the slide and t
 
 ## Lyrics
 
-Switch on **Settings › Lyrics**, play a song, and its words appear in the notch, like in Apple Music: the line that is sung now, lit up word by word, and the next one below it. When nobody sings, the notch is just the notch again.
+Switch on **Settings › Lyrics**, play a song, and its words appear in the notch, like in Apple Music: the line that is sung now, lit up word by word, and the next one below it. When nobody sings, it closes, and only the cover and the sound bars stay beside the camera.
 
 - Click the notch to see all words. Scroll to look around, and click a line to go to that part of the song.
-- To hide the words, push them up into the notch: with two fingers, or with the pointer. Or point at them, and click the small handle at the bottom. They stay away for the next songs too. Click the notch to get them back.
+- To hide the words, push them up into the notch: with two fingers, or with the pointer. Or point at them, and click the small handle at the bottom. They stay away for the next songs too, and the cover and the sound bars stay beside the camera. Click the notch to get the words back.
 - Nothing is hidden behind the words: windows go down a little while a song has some, and get their old size back afterwards. You can switch that off.
+- It stays at the camera while you swipe between spaces, and hides on apps that fill the screen.
 - It works with Music, Spotify, music videos in a browser, and an iPhone that plays over AirPlay.
 - On a display without a notch, one line floats below the menu bar. If you've hidden it, rest the pointer where it was, and click what appears.
-- Choose the size in **Settings › Lyrics**: one line, two lines, or two larger ones. You see a picture of each.
+- Choose the size in **Settings › Lyrics**: small, one line, two lines, or large. The small one is only as wide as the cover and the sound bars need. You see a picture of each.
 - The colors behind the words come from the cover, and move slowly. They can be dark, soft or bright. You can also show the lyrics on every display.
 
 The words come from [LRCLIB](https://lrclib.net), a free collection that people write together. GlassEdge sends it the name of the song and who sings it, nothing else, and only while lyrics are switched on.
@@ -102,7 +103,7 @@ To publish a new version:
 - Apps can only control the player that macOS calls active. An iPhone that is connected over AirPlay stays the active one, even when it's paused. For YouTube in Safari, GlassEdge then presses the buttons on the page. The page has to be the tab you see. For other apps, like Music, it uses the play item in their menu. A slide moves the time bar of the app instead, or the one on YouTube's page, in steps of 5 seconds. When there is nothing to press or move, GlassEdge says why and changes nothing.
 - Safari only lets some YouTube videos be moved while they're paused. GlassEdge pauses those while you slide, and plays them again when you lift your finger.
 - LRCLIB doesn't have every song. For many of them it knows when each word is sung. For the others it only knows when each line starts, and GlassEdge works out the words from their length.
-- The words can cover menus and menu bar icons right next to the notch while someone sings.
+- The words, the cover and the sound bars can cover menus and menu bar icons right next to the notch while a song plays.
 - macOS shows no indicator for most external monitors. GlassEdge still changes their brightness, over DDC/CI.
 - Taps on a corner that has an action no longer click.
 - While you type, the edges, corners and swipes do nothing, so your palm can't change anything. They wait until one second after the last key. You can change that in **Settings › While Typing**.

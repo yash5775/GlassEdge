@@ -5,7 +5,7 @@ import EdgeKit
 final class LiveLyrics {
     struct Options: Equatable {
         var isEnabled = false
-        var size = IslandLook.Size.twoLines
+        var size = IslandLook.Size.small
         var colors = IslandLook.Colors.soft
         var isOnEveryDisplay = false
         var makesRoom = true

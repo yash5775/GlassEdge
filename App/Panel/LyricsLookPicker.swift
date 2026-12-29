@@ -24,6 +24,7 @@ private protocol Choice: CaseIterable, Hashable {
 extension IslandLook.Size: Choice {
     var title: String {
         switch self {
+        case .small: "Small"
         case .oneLine: "One line"
         case .twoLines: "Two lines"
         case .large: "Large"

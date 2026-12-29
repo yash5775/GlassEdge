@@ -7,14 +7,14 @@ struct LyricsScene: Equatable {
     var cover: Cover?
     var lyrics: Lyrics?
     var clock = SongClock()
-    var size = IslandLook.Size.twoLines
+    var size = IslandLook.Size.small
     var colors = IslandLook.Colors.soft
     /// Whether someone has put the words away, back into the notch.
     var isTucked = false
 }
 
-/// The words that are sung, below the camera, and all of them after a click. While nobody sings, it's just the
-/// notch: the menu bar shows what is playing already.
+/// The words that are sung, below the camera, and all of them after a click. While nobody sings, only the cover and
+/// the sound bars stay beside the camera.
 ///
 /// Everything in it moves by itself once it's set up. The app only does something when a line ends.
 final class IslandView: NSView {
@@ -45,6 +45,8 @@ final class IslandView: NSView {
     private var look: IslandLook
     private var scene: LyricsScene?
     private var stage = IslandLook.Stage.hidden
+    /// Whether there are words in it.
+    private var isOpen: Bool { stage == .words || stage == .page }
     private var isPointedAt = false
     private var isPageOpen = false
     private var isCalm = false
@@ -174,7 +176,7 @@ final class IslandView: NSView {
         let isPlaying = scene.map { $0.clock.rate > 0 } ?? false
 
         let hasWords = isPlaying && current != nil && scene?.isTucked == false
-        let next: IslandLook.Stage = scene == nil ? .hidden : isPageOpen ? .page : hasWords ? .words : .hidden
+        let next: IslandLook.Stage = scene == nil ? .hidden : isPageOpen ? .page : hasWords ? .words : look.closed
         let wasOnStage = stage == next
         if next == .words, let current { showRow(current, isMoving: wasOnStage) }
         if next == .page { showPage(at: position, current, isMoving: wasOnStage) }
@@ -191,16 +193,16 @@ final class IslandView: NSView {
     // MARK: - Stages
 
     private func go(to next: IslandLook.Stage) {
-        let old = stage
+        let old = stage, wasOpen = isOpen
         stage = next
         if old != next { isAtHandle = false }
-        if next == .hidden, old != .hidden { isPointedAt = isPointedAt && look.hasNotch && isPointerInNotch }
+        if next == look.closed, old != next { isPointedAt = isPointedAt && look.hasNotch && isPointerInNotch }
         var place = look.place(for: next, isSwollen: isPointedAt && next != .page)
-        if push > 0 { place = place.mixed(with: look.place(for: .hidden, isSwollen: false), by: push) }
+        if push > 0 { place = place.mixed(with: look.place(for: look.closed, isSwollen: false), by: push) }
         let clarity = max(1 - push * 1.6, 0)
         // It sticks to the fingers while they push it.
         let move: Motion = isCalm || push > 0 ? .none
-            : next != .hidden ? .spring(response: 0.42, damping: 0.8) : .spring(response: 0.38, damping: 1)
+            : isOpen ? .spring(response: 0.42, damping: 0.8) : .spring(response: 0.38, damping: 1)
         outline.set("path", to: place.shape.path(from: CGPoint(x: Self.width / 2, y: 0)), move)
         func fade(_ seconds: Double, after delay: Double = 0) -> Motion { push > 0 ? .none : .ease(seconds, delay: delay) }
         // Where there is no notch, pointing at the place shows something that can be clicked.
@@ -209,17 +211,18 @@ final class IslandView: NSView {
         for (layer, spot) in [(cover, place.cover), (bars, place.bars)] {
             layer.set("position", to: NSValue(point: spot.origin), move)
             layer.set("transform.scale", to: spot.scale, move)
-            layer.set("opacity", to: Float(isSeen ? clarity : 0), fade(0.2))
+            // They stay beside the camera when it closes.
+            layer.set("opacity", to: Float(!isSeen ? 0 : look.hasNotch ? 1 : clarity), fade(0.2))
         }
         handle.set("position", to: NSValue(point: place.handle), move)
         showHandle()
 
-        let hasColors = scene?.cover != nil && next != .hidden
+        let hasColors = scene?.cover != nil && isOpen
             && !NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast
         colors.set("opacity", to: Float(hasColors ? clarity : 0), fade(hasColors ? 0.5 : 0.2))
         let tone = scene?.colors ?? .soft
         if hasColors {
-            shade.set("colors", to: look.shade(for: next, tone), old == .hidden ? .none : .ease(next == .page ? 0.5 : 0.22))
+            shade.set("colors", to: look.shade(for: next, tone), !wasOpen ? .none : .ease(next == .page ? 0.5 : 0.22))
         }
         let (middle, size) = look.light(for: next, tone, in: place.shape)
         light.layer.set("position", to: NSValue(point: middle), move)
@@ -241,7 +244,7 @@ final class IslandView: NSView {
 
     /// The handle to push the words away with. It's a plain line at first, and an arrow when it can be clicked.
     private func showHandle() {
-        let isShown = isPointedAt && stage != .hidden || push > 0
+        let isShown = isPointedAt && isOpen || push > 0
         let isArrow = isShown && (isAtHandle || push > 0)
         handle.set("path", to: isArrow ? Self.arrow : Self.line, isCalm ? .none : .spring(response: 0.3, damping: 0.8))
         let brightness = isArrow ? 0.9 * min((1 - push) * 2.5, 1) : 0.4
@@ -422,7 +425,7 @@ final class IslandView: NSView {
     private var isPointerInNotch: Bool {
         guard let window else { return false }
         let point = convert(window.mouseLocationOutsideOfEventStream, from: nil)
-        return look.place(for: .hidden, isSwollen: false).shape.path(from: CGPoint(x: Self.width / 2, y: 0)).contains(point)
+        return look.place(for: look.closed, isSwollen: false).shape.path(from: CGPoint(x: Self.width / 2, y: 0)).contains(point)
     }
 
     /// A click on the notch opens the page too, even while nobody sings or the words are put away.
@@ -469,7 +472,7 @@ final class IslandView: NSView {
 
     /// The handle is thin, so everything around it counts as well.
     private func isAtHandle(_ point: CGPoint) -> Bool {
-        guard isPointedAt, stage != .hidden, contains(point) else { return false }
+        guard isPointedAt, isOpen, contains(point) else { return false }
         return abs(point.x - Self.width / 2) < 70 && point.y > shape.height - (stage == .page ? 26 : 16)
     }
 
@@ -536,8 +539,8 @@ final class IslandView: NSView {
         if distance > Self.far, !isPageOpen {
             push = 0
             open()
-        } else if stage != .hidden, !isCalm {
-            let way = shape.height - look.place(for: .hidden, isSwollen: false).shape.height
+        } else if isOpen, !isCalm {
+            let way = shape.height - look.place(for: look.closed, isSwollen: false).shape.height
             // It never goes all the way by itself, so that it's still clear what the fingers hold.
             push = min(max(-distance, 0) / min(way, 150), 0.85)
             go(to: stage)
@@ -546,7 +549,7 @@ final class IslandView: NSView {
 
     private func letGo(at distance: CGFloat) {
         push = 0
-        if -distance > Self.far, stage != .hidden { onTuck?(true) } else { go(to: stage) }
+        if -distance > Self.far, isOpen { onTuck?(true) } else { go(to: stage) }
     }
 
     /// How far it has to be pushed or pulled. Less is easily an accident.

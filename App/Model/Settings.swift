@@ -60,7 +60,7 @@ struct Settings: Codable, Equatable {
     // Lyrics
     /// Off until someone wants it, because the name of each song is sent to lrclib.net to find its words.
     var showsLyrics = false
-    var lyricsSize = IslandLook.Size.twoLines
+    var lyricsSize = IslandLook.Size.small
     var lyricsLook = IslandLook.Colors.soft
     var lyricsOnEveryDisplay = false
     /// Whether windows move down a little, so that nothing of them is behind the words.

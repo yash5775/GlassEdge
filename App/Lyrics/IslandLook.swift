@@ -5,6 +5,8 @@ struct IslandLook {
     enum Stage {
         /// Just the notch, or nothing where there is none.
         case hidden
+        /// The cover and the sound bars beside the camera, while a song has no words to show right now.
+        case rest
         /// The words that are sung now.
         case words
         /// All words.
@@ -13,6 +15,8 @@ struct IslandLook {
 
     /// How much room the words take while they're sung.
     enum Size: String, Codable, CaseIterable {
+        /// Two lines, no wider than the cover and the sound bars beside the camera.
+        case small
         /// Only the line that is sung.
         case oneLine
         /// The next one is close below it.
@@ -66,13 +70,15 @@ struct IslandLook {
     /// `nil` for displays without one.
     let notch: CGSize?
     let scale: CGFloat
-    var size = Size.twoLines
+    var size = Size.small
 
     var hasNotch: Bool { notch != nil }
     /// Where things may begin on the page. The camera is above that.
     var top: CGFloat { notch?.height ?? 10 }
     /// Of the page, which is the highest.
     var height: CGFloat { top + 306 + 6 }
+    /// How it looks when it's closed. Without a notch there would be nothing it belongs to, so it's gone there.
+    var closed: Stage { hasNotch ? .rest : .hidden }
 
     // MARK: - Shapes
 
@@ -101,6 +107,8 @@ struct IslandLook {
     }
 
     private static let growth = 0.55
+    /// What the cover and the sound bars need beside the camera, on each side.
+    private static let side: CGFloat = 34
 
     private func aroundNotch(of notch: CGSize, for stage: Stage) -> Place {
         let middle = IslandView.width / 2
@@ -115,9 +123,14 @@ struct IslandLook {
         case .hidden:
             let (cover, bars) = besideCamera(notch.width, inset: 8)
             return Place(shape: shape(notch.width, notch.height, around: notch), cover: cover, bars: bars)
+        case .rest:
+            let width = notch.width + 2 * Self.side
+            let (cover, bars) = besideCamera(width, inset: 8)
+            return Place(shape: shape(width, notch.height, around: notch), cover: cover, bars: bars)
         case .words:
-            let width = max(rows.width, notch.width + 106)
-            let (cover, bars) = besideCamera(width, inset: 14)
+            // The small size only grows down, so that nothing moves beside the camera.
+            let width = size == .small ? notch.width + 2 * Self.side : max(rows.width, notch.width + 106)
+            let (cover, bars) = besideCamera(width, inset: size == .small ? 8 : 14)
             return Place(shape: shape(width, notch.height + rows.height, around: notch), cover: cover, bars: bars)
         case .page:
             return page(shape(460, notch.height + 306, around: notch))
@@ -126,7 +139,7 @@ struct IslandLook {
 
     private func floating(for stage: Stage) -> Place {
         switch stage {
-        case .hidden:
+        case .hidden, .rest:
             Place(
                 shape: IslandShape(width: 84, height: 32, radius: 16),
                 cover: Spot(origin: CGPoint(x: 250, y: 6), scale: Self.small), bars: Spot(origin: CGPoint(x: 292, y: 8))
@@ -138,8 +151,11 @@ struct IslandLook {
             )
         case .words:
             Place(
-                shape: IslandShape(width: rows.width, height: rows.height, radius: 18),
-                cover: Spot(origin: CGPoint(x: 90, y: 8), scale: Self.small), bars: Spot(origin: CGPoint(x: 448, y: 10))
+                shape: IslandShape(width: rows.width, height: rows.height, radius: rows.height / 2),
+                cover: Spot(
+                    origin: CGPoint(x: (IslandView.width - rows.width) / 2 + 10, y: (rows.height - 20) / 2), scale: Self.small
+                ),
+                bars: Spot(origin: CGPoint(x: (IslandView.width + rows.width) / 2 - 32, y: (rows.height - 16) / 2))
             )
         case .page: page(IslandShape(width: 460, height: top + 306, radius: 30))
         }
@@ -196,7 +212,7 @@ struct IslandLook {
 
     /// The measurements of the words while they're sung.
     private struct Rows {
-        /// Of the island. The height begins below the notch.
+        /// Of the island. The height begins below the notch. The small one is as wide as the notch wants.
         var width: CGFloat
         var height: CGFloat
         var type: CGFloat
@@ -205,6 +221,7 @@ struct IslandLook {
         var top: CGFloat
         /// Where the next line waits, smaller. There is only room for it below a notch.
         var next: CGFloat?
+        var nextScale: CGFloat = 0.8
         /// What stays free on both sides of a line together.
         var margin: CGFloat
         /// How much higher the island gets while it's pointed at, to make room for the handle.
@@ -213,6 +230,12 @@ struct IslandLook {
 
     private var rows: Rows {
         switch (size, hasNotch) {
+        case (.small, true):
+            Rows(
+                width: 0, height: 35, type: 14, lineHeight: 19, blur: 0.4, top: -1, next: 16, nextScale: 0.86,
+                margin: 24, swell: 11
+            )
+        case (.small, false): Rows(width: 300, height: 32, type: 14, lineHeight: 20, top: 6, margin: 84, swell: 11)
         case (.oneLine, true): Rows(width: 408, height: 28, type: 17, lineHeight: 24, top: 0, margin: 36, swell: 9)
         // Just enough for two lines, so that the island takes little of the display.
         case (.twoLines, true):
@@ -245,14 +268,15 @@ struct IslandLook {
         )
     }
 
-    private var rise: CGFloat { hasNotch ? 9 : 0 }
+    /// The lines of the small size reach below the cover, and shouldn't touch it.
+    private var rise: CGFloat { !hasNotch ? 0 : size == .small ? 5 : 9 }
     /// How far into the box lines are faded.
     var rowFade: CGFloat { hasNotch ? rise + 3 : 0 }
 
     /// How long a line can be.
     var rowRoom: CGFloat { rowBox.width - rows.margin }
     var showsNext: Bool { rows.next != nil }
-    var nextScale: CGFloat { showsNext ? 0.8 : 1 }
+    var nextScale: CGFloat { showsNext ? rows.nextScale : 1 }
 
     /// The upper edge of a line in the box.
     /// - Parameter away: 0 for the line that is sung, 1 for the next one, 2 for where that one comes from.

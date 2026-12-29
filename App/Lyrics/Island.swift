@@ -50,6 +50,9 @@ final class Island {
         NotificationCenter.default.addObserver(
             forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main
         ) { [weak self] _ in MainActor.assumeIsolated { if self?.scene != nil { self?.arrange() } } }
+        NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.activeSpaceDidChangeNotification, object: nil, queue: .main
+        ) { [weak self] _ in MainActor.assumeIsolated { self?.panels.values.forEach { $0.leaveFullScreenAlone() } } }
     }
 
     /// Makes sure there is a panel on each display that should have one.
@@ -62,6 +65,7 @@ final class Island {
             panel.view.onSeek = { [weak self] in self?.onSeek?($0) }
             panel.view.onTuck = { [weak self] in self?.isTucked = $0 }
             panel.place(on: screen)
+            panel.leaveFullScreenAlone()
             panel.show(shown)
             kept[screen.id] = panel
         }
@@ -104,7 +108,6 @@ private final class IslandPanel: NSPanel {
         super.init(contentRect: view.frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         // Above the menu bar, and below open menus.
         level = NSWindow.Level(NSWindow.Level.mainMenu.rawValue + 2)
-        // Not over apps that fill the screen, so that films and games are left alone.
         collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle]
         isOpaque = false
         backgroundColor = .clear
@@ -141,9 +144,26 @@ private final class IslandPanel: NSPanel {
         )
     }
 
+    /// Films and games are left alone.
+    func leaveFullScreenAlone() {
+        let opacity: CGFloat = screen.map { Space.isFullScreen(on: $0.id) } == true ? 0 : 1
+        guard alphaValue != opacity else { return }
+        guard isVisible else {
+            alphaValue = opacity
+            return
+        }
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = 0.2
+            animator().alphaValue = opacity
+        }
+    }
+
     func show(_ scene: LyricsScene?) {
         hiding?.cancel()
-        if scene != nil { orderFrontRegardless() }
+        if scene != nil {
+            orderFrontRegardless()
+            Space.keepInPlace(self)
+        }
         view.show(scene)
         guard scene == nil, isVisible else { return }
         // It shrinks back into the notch first.
@@ -151,6 +171,53 @@ private final class IslandPanel: NSPanel {
             try? await Task.sleep(for: .seconds(0.6))
             if !Task.isCancelled { orderOut(nil) }
         }
+    }
+}
+
+/// The spaces that people swipe through, and one above them that stays where it is.
+private enum Space {
+    private static let skyLight = PrivateFramework("SkyLight")
+    private static let connection = skyLight.function("SLSMainConnectionID", as: (@convention(c) () -> Int32).self)
+    private static let list = skyLight.function(
+        "SLSCopyManagedDisplaySpaces", as: (@convention(c) (Int32) -> Unmanaged<CFArray>?).self
+    )
+    private static let add = skyLight.function(
+        "SLSAddWindowsToSpaces", as: (@convention(c) (Int32, CFArray, CFArray) -> Void).self
+    )
+
+    /// Swiping to an app that fills the screen moves the desktop away with every window on it, even those that are
+    /// on all spaces. The island would slide out from behind the camera and look like a second notch.
+    static func keepInPlace(_ window: NSWindow) {
+        // Up there it's on apps that fill the screen too, and has to know when to hide.
+        guard let connection, list != nil, let add, let fixed else { return }
+        add(connection(), [window.windowNumber] as CFArray, [fixed] as CFArray)
+    }
+
+    /// At the level of the others, so that menus still open above the island.
+    private static let fixed: UInt64? = {
+        guard let connection,
+              let create = skyLight.function(
+                  "SLSSpaceCreate", as: (@convention(c) (Int32, Int32, CFDictionary?) -> UInt64).self
+              ),
+              let setLevel = skyLight.function(
+                  "SLSSpaceSetAbsoluteLevel", as: (@convention(c) (Int32, UInt64, Int32) -> Int32).self
+              ),
+              let show = skyLight.function("SLSShowSpaces", as: (@convention(c) (Int32, CFArray) -> Void).self)
+        else { return nil }
+        let space = create(connection(), 1, nil)
+        guard space != 0 else { return nil }
+        _ = setLevel(connection(), space, 0)
+        show(connection(), [space] as CFArray)
+        return space
+    }()
+
+    /// Whether an app fills the screen there. macOS tells when the space changes, but not what kind it is.
+    static func isFullScreen(on display: CGDirectDisplayID) -> Bool {
+        guard let connection, let displays = list?(connection())?.takeRetainedValue() as? [[String: Any]] else { return false }
+        let id = CGDisplayCreateUUIDFromDisplayID(display).map { CFUUIDCreateString(nil, $0.takeRetainedValue()) as String }
+        // There is only one entry, with another name, when all displays share their spaces.
+        let entry = displays.first { $0["Display Identifier"] as? String == id } ?? displays.first
+        return (entry?["Current Space"] as? [String: Any])?["type"] as? Int == 4
     }
 }
 
